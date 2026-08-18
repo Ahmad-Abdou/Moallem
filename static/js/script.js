@@ -1,53 +1,61 @@
 const messages = document.getElementById("messages");
-const text = document.getElementById("text");
+const input = document.getElementById("userInput");
 const send = document.getElementById("send");
 
-function addMessage(message, isUser) {
+function addMessage(role, text) {
+    const wrapper = document.createElement("div");
+    wrapper.className = `message ${role}`;
 
-    const div = document.createElement("div");
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = role === "user" ? "You" : "AI";
 
-    div.className = "message " + (isUser ? "user" : "bot");
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;
 
-    div.innerHTML = `
-        <div class="avatar">
-            ${isUser ? "You" : "AI"}
-        </div>
-
-        <div class="bubble">
-            ${message}
-        </div>
-    `;
-
-    messages.appendChild(div);
+    wrapper.appendChild(avatar);
+    wrapper.appendChild(bubble);
+    messages.appendChild(wrapper);
 
     messages.scrollTop = messages.scrollHeight;
+
+    return bubble;
 }
 
-function sendMessage() {
+async function sendMessage() {
+    const message = input.value.trim();
+    if (!message) return;
 
-    const value = text.value.trim();
+    addMessage("user", message);
+    input.value = "";
 
-    if (!value) return;
+    const aiBubble = addMessage("bot", "");
 
-    addMessage(value, true);
+    const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: message })
+    });
 
-    text.value = "";
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
 
-    // Replace this with your Flask fetch() request
-    setTimeout(() => {
-        addMessage("This is a placeholder AI response.", false);
-    }, 700);
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunkText = decoder.decode(value, { stream: true });
+        aiBubble.textContent += chunkText;
+        messages.scrollTop = messages.scrollHeight;
+    }
 }
 
 send.addEventListener("click", sendMessage);
 
-text.addEventListener("keydown", function (e) {
-
+input.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && !e.shiftKey) {
-
         e.preventDefault();
         sendMessage();
-
     }
-
 });
