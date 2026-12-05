@@ -1,0 +1,438 @@
+{
+  "title": "Bubble Sort — Adjacent Swaps",
+  "subtitle": "Comparing Neighbors Left-to-Right Until Sorted",
+  "durationMs": 10400,
+  "elements": [
+    {
+      "id": "sort-header",
+      "label": "Bubble Sort Header",
+      "type": "text",
+      "start": 80,
+      "duration": 650,
+      "x": 480,
+      "y": 58,
+      "text": "Bubble Sort on [5, 2, 4, 1]",
+      "fontSize": 30,
+      "anchor": "middle",
+      "fill": "yellow",
+      "sparkle": true
+    },
+    {
+      "id": "sort-rule",
+      "label": "Comparison Rule",
+      "type": "equation",
+      "start": 450,
+      "duration": 700,
+      "x": 335,
+      "y": 82,
+      "width": 290,
+      "height": 42,
+      "latex": "\\text{if } A[j] > A[j+1] \\Rightarrow \\text{swap}",
+      "fontSize": 20,
+      "fill": "sky"
+    },
+    {
+      "id": "compare-frame",
+      "label": "Comparison Pair Window",
+      "type": "rect",
+      "start": 1650,
+      "duration": 450,
+      "x": 195,
+      "y": 176,
+      "width": 260,
+      "height": 118,
+      "rx": 14,
+      "stroke": "yellow",
+      "strokeWidth": 2.4,
+      "strokeDasharray": "7 5",
+      "fill": "yellow",
+      "fillOpacity": 0.06,
+      "keyframes": {
+        "x": [
+          { "t": 1650, "value": 195 },
+          { "t": 3450, "value": 195 },
+          { "t": 3950, "value": 345, "easing": "easeInOut" },
+          { "t": 5250, "value": 345 },
+          { "t": 5750, "value": 495, "easing": "easeInOut" },
+          { "t": 7100, "value": 495 },
+          { "t": 7550, "value": 345, "easing": "easeInOut" },
+          { "t": 8550, "value": 345 },
+          { "t": 8900, "value": 195, "easing": "easeInOut" }
+        ]
+      }
+    },
+    {
+      "id": "card-5",
+      "label": "Element 5 (drag me!)",
+      "type": "group",
+      "start": 650,
+      "duration": 550,
+      "x": 250,
+      "y": 235,
+      "draggable": true,
+      "keyframes": {
+        "x": [
+          { "t": 2200, "value": 250 },
+          { "t": 3250, "value": 400, "easing": "easeInOut" },
+          { "t": 4050, "value": 400 },
+          { "t": 5100, "value": 550, "easing": "easeInOut" },
+          { "t": 5850, "value": 550 },
+          { "t": 6900, "value": 700, "easing": "easeInOut" }
+        ],
+        "y": [
+          { "t": 2200, "value": 235 },
+          { "t": 2725, "value": 190, "easing": "easeOut" },
+          { "t": 3250, "value": 235, "easing": "easeIn" },
+          { "t": 4050, "value": 235 },
+          { "t": 4575, "value": 190, "easing": "easeOut" },
+          { "t": 5100, "value": 235, "easing": "easeIn" },
+          { "t": 5850, "value": 235 },
+          { "t": 6375, "value": 190, "easing": "easeOut" },
+          { "t": 6900, "value": 235, "easing": "easeIn" }
+        ]
+      },
+      "children": [
+        {
+          "id": "card-5-box",
+          "type": "rect",
+          "start": 650,
+          "duration": 500,
+          "x": -44,
+          "y": -44,
+          "width": 88,
+          "height": 88,
+          "rx": 12,
+          "stroke": "rose",
+          "strokeWidth": 3,
+          "fill": "rose",
+          "fillOpacity": 0.22
+        },
+        {
+          "id": "card-5-val",
+          "type": "text",
+          "start": 780,
+          "duration": 350,
+          "x": 0,
+          "y": 14,
+          "text": "5",
+          "fontSize": 42,
+          "anchor": "middle",
+          "fill": "white"
+        }
+      ]
+    },
+    {
+      "id": "card-2",
+      "label": "Element 2 (drag me!)",
+      "type": "group",
+      "start": 800,
+      "duration": 550,
+      "x": 400,
+      "y": 235,
+      "draggable": true,
+      "keyframes": {
+        "x": [
+          { "t": 2200, "value": 400 },
+          { "t": 3250, "value": 250, "easing": "easeInOut" },
+          { "t": 8950, "value": 250 },
+          { "t": 9800, "value": 400, "easing": "easeInOut" }
+        ],
+        "y": [
+          { "t": 2200, "value": 235 },
+          { "t": 2725, "value": 280, "easing": "easeOut" },
+          { "t": 3250, "value": 235, "easing": "easeIn" },
+          { "t": 8950, "value": 235 },
+          { "t": 9375, "value": 275, "easing": "easeOut" },
+          { "t": 9800, "value": 235, "easing": "easeIn" }
+        ]
+      },
+      "children": [
+        {
+          "id": "card-2-box",
+          "type": "rect",
+          "start": 800,
+          "duration": 500,
+          "x": -44,
+          "y": -44,
+          "width": 88,
+          "height": 88,
+          "rx": 12,
+          "stroke": "sky",
+          "strokeWidth": 3,
+          "fill": "sky",
+          "fillOpacity": 0.22
+        },
+        {
+          "id": "card-2-val",
+          "type": "text",
+          "start": 930,
+          "duration": 350,
+          "x": 0,
+          "y": 14,
+          "text": "2",
+          "fontSize": 42,
+          "anchor": "middle",
+          "fill": "white"
+        }
+      ]
+    },
+    {
+      "id": "card-4",
+      "label": "Element 4 (drag me!)",
+      "type": "group",
+      "start": 950,
+      "duration": 550,
+      "x": 550,
+      "y": 235,
+      "draggable": true,
+      "keyframes": {
+        "x": [
+          { "t": 4050, "value": 550 },
+          { "t": 5100, "value": 400, "easing": "easeInOut" },
+          { "t": 7650, "value": 400 },
+          { "t": 8500, "value": 550, "easing": "easeInOut" }
+        ],
+        "y": [
+          { "t": 4050, "value": 235 },
+          { "t": 4575, "value": 280, "easing": "easeOut" },
+          { "t": 5100, "value": 235, "easing": "easeIn" },
+          { "t": 7650, "value": 235 },
+          { "t": 8075, "value": 275, "easing": "easeOut" },
+          { "t": 8500, "value": 235, "easing": "easeIn" }
+        ]
+      },
+      "children": [
+        {
+          "id": "card-4-box",
+          "type": "rect",
+          "start": 950,
+          "duration": 500,
+          "x": -44,
+          "y": -44,
+          "width": 88,
+          "height": 88,
+          "rx": 12,
+          "stroke": "amber",
+          "strokeWidth": 3,
+          "fill": "amber",
+          "fillOpacity": 0.22
+        },
+        {
+          "id": "card-4-val",
+          "type": "text",
+          "start": 1080,
+          "duration": 350,
+          "x": 0,
+          "y": 14,
+          "text": "4",
+          "fontSize": 42,
+          "anchor": "middle",
+          "fill": "white"
+        }
+      ]
+    },
+    {
+      "id": "card-1",
+      "label": "Element 1 (drag me!)",
+      "type": "group",
+      "start": 1100,
+      "duration": 550,
+      "x": 700,
+      "y": 235,
+      "draggable": true,
+      "keyframes": {
+        "x": [
+          { "t": 5850, "value": 700 },
+          { "t": 6900, "value": 550, "easing": "easeInOut" },
+          { "t": 7650, "value": 550 },
+          { "t": 8500, "value": 400, "easing": "easeInOut" },
+          { "t": 8950, "value": 400 },
+          { "t": 9800, "value": 250, "easing": "easeInOut" }
+        ],
+        "y": [
+          { "t": 5850, "value": 235 },
+          { "t": 6375, "value": 280, "easing": "easeOut" },
+          { "t": 6900, "value": 235, "easing": "easeIn" },
+          { "t": 7650, "value": 235 },
+          { "t": 8075, "value": 195, "easing": "easeOut" },
+          { "t": 8500, "value": 235, "easing": "easeIn" },
+          { "t": 8950, "value": 235 },
+          { "t": 9375, "value": 195, "easing": "easeOut" },
+          { "t": 9800, "value": 235, "easing": "easeIn" }
+        ]
+      },
+      "children": [
+        {
+          "id": "card-1-box",
+          "type": "rect",
+          "start": 1100,
+          "duration": 500,
+          "x": -44,
+          "y": -44,
+          "width": 88,
+          "height": 88,
+          "rx": 12,
+          "stroke": "emerald",
+          "strokeWidth": 3,
+          "fill": "emerald",
+          "fillOpacity": 0.24
+        },
+        {
+          "id": "card-1-val",
+          "type": "text",
+          "start": 1230,
+          "duration": 350,
+          "x": 0,
+          "y": 14,
+          "text": "1",
+          "fontSize": 42,
+          "anchor": "middle",
+          "fill": "white"
+        }
+      ]
+    },
+    {
+      "id": "ptr-j",
+      "label": "Left Pointer j",
+      "type": "group",
+      "start": 1700,
+      "duration": 400,
+      "x": 250,
+      "y": 355,
+      "keyframes": {
+        "x": [
+          { "t": 1700, "value": 250 },
+          { "t": 3450, "value": 250 },
+          { "t": 3950, "value": 400, "easing": "easeInOut" },
+          { "t": 5250, "value": 400 },
+          { "t": 5750, "value": 550, "easing": "easeInOut" },
+          { "t": 7100, "value": 550 },
+          { "t": 7550, "value": 400, "easing": "easeInOut" },
+          { "t": 8550, "value": 400 },
+          { "t": 8900, "value": 250, "easing": "easeInOut" }
+        ]
+      },
+      "children": [
+        {
+          "id": "ptr-j-arrow",
+          "type": "arrow",
+          "start": 1700,
+          "duration": 350,
+          "x1": 0,
+          "y1": 0,
+          "x2": 0,
+          "y2": -48,
+          "stroke": "emerald",
+          "strokeWidth": 3
+        },
+        {
+          "id": "ptr-j-label",
+          "type": "text",
+          "start": 1750,
+          "duration": 300,
+          "x": 0,
+          "y": 24,
+          "text": "j",
+          "fontSize": 26,
+          "anchor": "middle",
+          "fill": "emerald"
+        }
+      ]
+    },
+    {
+      "id": "ptr-j1",
+      "label": "Right Pointer j+1",
+      "type": "group",
+      "start": 1700,
+      "duration": 400,
+      "x": 400,
+      "y": 355,
+      "keyframes": {
+        "x": [
+          { "t": 1700, "value": 400 },
+          { "t": 3450, "value": 400 },
+          { "t": 3950, "value": 550, "easing": "easeInOut" },
+          { "t": 5250, "value": 550 },
+          { "t": 5750, "value": 700, "easing": "easeInOut" },
+          { "t": 7100, "value": 700 },
+          { "t": 7550, "value": 550, "easing": "easeInOut" },
+          { "t": 8550, "value": 550 },
+          { "t": 8900, "value": 400, "easing": "easeInOut" }
+        ]
+      },
+      "children": [
+        {
+          "id": "ptr-j1-arrow",
+          "type": "arrow",
+          "start": 1700,
+          "duration": 350,
+          "x1": 0,
+          "y1": 0,
+          "x2": 0,
+          "y2": -48,
+          "stroke": "amber",
+          "strokeWidth": 3
+        },
+        {
+          "id": "ptr-j1-label",
+          "type": "text",
+          "start": 1750,
+          "duration": 300,
+          "x": 0,
+          "y": 24,
+          "text": "j+1",
+          "fontSize": 24,
+          "anchor": "middle",
+          "fill": "amber"
+        }
+      ]
+    },
+    {
+      "id": "sorted-badge",
+      "label": "Sorted Completion Banner",
+      "type": "text",
+      "start": 9850,
+      "duration": 350,
+      "x": 480,
+      "y": 420,
+      "text": "Sorted: [1, 2, 4, 5] ✓",
+      "fontSize": 28,
+      "anchor": "middle",
+      "fill": "emerald",
+      "effects": [{ "type": "pop", "start": 9850, "duration": 350 }],
+      "sparkle": true
+    }
+  ],
+  "captions": [
+    {
+      "id": "cap-init",
+      "start": 0,
+      "duration": 1800,
+      "text": "Start with unsorted array [5, 2, 4, 1]. Compare neighbors j and j+1."
+    },
+    {
+      "id": "cap-swap1",
+      "start": 1800,
+      "duration": 1950,
+      "text": "5 > 2, so swap them! Now [2, 5, 4, 1]."
+    },
+    {
+      "id": "cap-swap2",
+      "start": 3750,
+      "duration": 1900,
+      "text": "Next pair: 5 > 4, swap them -> [2, 4, 5, 1]."
+    },
+    {
+      "id": "cap-swap3",
+      "start": 5650,
+      "duration": 1750,
+      "text": "Then 5 > 1, swap -> [2, 4, 1, 5]. Largest value 5 bubbled to the end!"
+    },
+    {
+      "id": "cap-finish",
+      "start": 7400,
+      "duration": 3000,
+      "text": "Remaining passes bubble 1 to the front -> final sorted array [1, 2, 4, 5]."
+    }
+  ]
+}

@@ -1,0 +1,369 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Voice Studio Drawer — Interactive AI Tutor</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'chalkboard': '#214234',
+            'chalkboard-surface': '#1B382C',
+            'chalkboard-border': '#CBD5E1',
+            'on-chalkboard': '#F2F5F3',
+            'chalk-yellow': '#FEF3C7',
+            'chalk-cyan': '#E2ECE6',
+            'chalk-coral': '#FDE68A',
+            'success': '#34D399',
+            'warning': '#FBBF24',
+            'light-background': '#EEF2F7',
+            'light-surface': '#FFFFFF',
+            'light-surface-low': '#F8FAFC',
+            'light-on-surface': '#0F172A',
+            'light-on-muted': '#475569',
+            'light-border': '#CBD5E1',
+            'light-primary': '#2563EB',
+            'light-on-primary': '#FFFFFF',
+            'light-accent': '#059669',
+            'light-on-accent': '#FFFFFF',
+            'light-error': '#DC2626',
+            'light-error-soft': '#FEE2E2',
+            'light-on-error-soft': '#991B1B',
+            'dark-background': '#0B0F17',
+            'dark-surface': '#131926',
+            'dark-surface-low': '#0F141F',
+            'dark-surface-elevated': '#1C2436',
+            'dark-on-surface': '#F1F5F9',
+            'dark-on-muted': '#94A3B8',
+            'dark-border': '#273248',
+            'dark-primary': '#60A5FA',
+            'dark-on-primary': '#08172E',
+            'dark-accent': '#34D399',
+            'dark-on-accent': '#032619',
+            'dark-error': '#F87171',
+            'dark-error-soft': '#451A1A',
+            'dark-on-error-soft': '#FECACA'
+          },
+          fontFamily: {
+            'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'body': ['"Inter"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace']
+          },
+          fontSize: {
+            'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+            'headline-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+            'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+            'body-md': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+            'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+            'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+            'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }]
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .glass-ambient {
+      background-image:
+        radial-gradient(circle at 18% 18%, rgba(96, 165, 250, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 80%, rgba(52, 211, 153, 0.12), transparent 40%);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-surface dark:text-dark-on-surface font-body antialiased glass-ambient">
+
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP BAR -->
+    <header class="sticky top-0 z-30 h-14 bg-light-surface/75 dark:bg-dark-surface/70 backdrop-blur-xl border-b border-light-border/70 dark:border-dark-border/80 px-5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center font-headline text-headline-md" aria-hidden="true">π</div>
+        <div class="flex items-baseline gap-2">
+          <h1 class="font-headline text-title-md">Interactive AI Tutor</h1>
+          <span class="hidden sm:inline text-label-md text-light-on-muted dark:text-dark-on-muted">Study Studio</span>
+        </div>
+      </div>
+
+      <div class="hidden md:flex items-center gap-3 px-4 py-1.5 rounded-full bg-light-surface-low/80 dark:bg-dark-surface-elevated/70 border border-light-border/70 dark:border-dark-border text-label-md">
+        <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span><span>Studio Ready</span></span>
+        <span class="text-light-on-muted dark:text-dark-on-muted" aria-hidden="true">·</span>
+        <span class="inline-flex items-center gap-1.5 text-light-accent dark:text-dark-accent"><span class="material-symbols-outlined text-body-md" aria-hidden="true">graphic_eq</span><span>Voice Studio Open</span></span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-light-surface/70 dark:bg-dark-surface-elevated/70 border border-light-border/70 dark:border-dark-border font-label text-label-md">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">tune</span>
+          <span>Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE: BOARD (LEFT) + LIVE VOICE STUDIO DRAWER (RIGHT) -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_430px] gap-4 p-4">
+
+      <!-- LEFT: BOARD WITH GREEN CHALKBOARD STYLE -->
+      <section aria-label="Shared Visual Board" class="flex flex-col gap-4">
+        <div class="rounded-2xl bg-light-surface/75 dark:bg-dark-surface/65 backdrop-blur-xl border border-light-border/70 dark:border-dark-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="font-headline text-title-md">1. Gradient Descent</span>
+            <span class="px-2 py-0.5 rounded-full bg-chalkboard border border-chalkboard-border text-on-chalkboard font-label text-label-md">Chalkboard Style</span>
+          </div>
+          <div class="inline-flex rounded-xl bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 p-0.5 border border-light-border/70 dark:border-dark-border">
+            <button type="button" class="px-2.5 py-1 rounded-lg text-light-on-muted dark:text-dark-on-muted font-label text-label-md">Whiteboard</button>
+            <button type="button" class="px-2.5 py-1 rounded-lg bg-chalkboard text-on-chalkboard font-label text-label-md">Green Chalkboard</button>
+            <button type="button" class="px-2.5 py-1 rounded-lg text-light-on-muted dark:text-dark-on-muted font-label text-label-md">Blueprint</button>
+          </div>
+        </div>
+
+        <!-- Green Chalkboard Stage Card -->
+        <article class="rounded-2xl bg-chalkboard border-4 border-chalkboard-border/60 text-on-chalkboard p-5 flex flex-col gap-4 shadow-lg">
+          <header class="flex items-center justify-between gap-3">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-chalkboard">Gradient Descent on Chalkboard</h2>
+              <p class="text-body-sm text-on-chalkboard/75">Chalk-rendered loss landscape · Step 2/4</p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-chalkboard-surface border border-chalkboard-border/40 text-on-chalkboard font-label text-label-md">
+              <span class="w-2 h-2 rounded-full bg-chalk-yellow" aria-hidden="true"></span>
+              <span>Voice Synced</span>
+            </span>
+          </header>
+
+          <div class="rounded-xl bg-chalkboard-surface/75 border border-chalkboard-border/25 overflow-hidden">
+            <svg viewBox="0 0 760 320" class="w-full h-auto block" role="img" aria-label="Gradient descent drawn in chalk on a green chalkboard">
+              <defs>
+                <filter id="chalk-dust" x="-5%" y="-5%" width="110%" height="110%">
+                  <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="2" result="noise"></feTurbulence>
+                  <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+                </filter>
+              </defs>
+
+              <!-- Chalk Axes -->
+              <g filter="url(#chalk-dust)" stroke="#F2F5F3" stroke-opacity="0.75">
+                <line x1="72" y1="268" x2="690" y2="268" stroke-width="2" stroke-linecap="round"></line>
+                <line x1="72" y1="36" x2="72" y2="268" stroke-width="2" stroke-linecap="round"></line>
+              </g>
+              <text x="676" y="290" fill="#F2F5F3" fill-opacity="0.85" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="600">θ</text>
+              <text x="26" y="48" fill="#F2F5F3" fill-opacity="0.85" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="600">J(θ)</text>
+
+              <!-- Chalk-White Loss Curve -->
+              <path d="M 122 56 Q 380 400 638 56" fill="none" stroke="#F2F5F3" stroke-opacity="0.92" stroke-width="3.5" stroke-linecap="round" filter="url(#chalk-dust)"></path>
+              <text x="556" y="62" fill="#F2F5F3" fill-opacity="0.92" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="600">Loss Curve J(θ)</text>
+
+              <!-- Chalk-Cream Dashed Tangent -->
+              <line x1="145" y1="88" x2="295" y2="212" stroke="#FEF3C7" stroke-opacity="0.88" stroke-width="2.5" stroke-dasharray="7 6" stroke-linecap="round" filter="url(#chalk-dust)"></line>
+              <text x="122" y="78" fill="#FEF3C7" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="600">Tangent Slope (∂J/∂θ &lt; 0)</text>
+
+              <!-- Chalk Parameter Ball & Step Arrow -->
+              <circle cx="220" cy="148" r="8" fill="#F2F5F3" fill-opacity="0.95" filter="url(#chalk-dust)"></circle>
+              <line x1="220" y1="148" x2="288" y2="148" stroke="#F2F5F3" stroke-width="2.75" stroke-linecap="round" filter="url(#chalk-dust)"></line>
+              <polygon points="296,148 284,142 284,154" fill="#F2F5F3"></polygon>
+              <text x="258" y="132" text-anchor="middle" fill="#F2F5F3" font-family="JetBrains Mono, monospace" font-size="12">−α∇J</text>
+
+              <!-- Chalk Minimum -->
+              <circle cx="380" cy="228" r="5" fill="#FEF3C7"></circle>
+              <text x="380" y="292" text-anchor="middle" fill="#FEF3C7" fill-opacity="0.9" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600">Global Minimum (∇J = 0)</text>
+            </svg>
+          </div>
+
+          <p dir="auto" class="text-body-sm text-on-chalkboard/85 border-l-2 border-chalk-yellow pl-3">
+            Notice how the chalk tangent line points downhill—moving opposite to the gradient brings θₜ to the minimum.
+          </p>
+        </article>
+      </section>
+
+      <!-- RIGHT: LIVE VOICE STUDIO DRAWER (Persona Picker + Audio Meters) -->
+      <aside aria-label="Live Voice Studio Drawer" class="rounded-2xl bg-light-surface/85 dark:bg-dark-surface/80 backdrop-blur-xl border border-light-border/80 dark:border-dark-border flex flex-col overflow-hidden shadow-xl">
+
+        <!-- Drawer Header -->
+        <header class="px-5 py-3.5 border-b border-light-border/70 dark:border-dark-border flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-light-accent dark:bg-dark-accent" aria-hidden="true"></span>
+            <h2 class="font-headline text-title-md">Live Voice Studio</h2>
+          </div>
+          <button type="button" aria-label="Close voice drawer" class="w-8 h-8 rounded-lg bg-light-surface-low dark:bg-dark-surface-elevated inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">close</span>
+          </button>
+        </header>
+
+        <div class="flex-1 p-5 flex flex-col gap-5 overflow-y-auto">
+
+          <!-- Voice Orb + Dual Audio Meters -->
+          <section class="rounded-xl bg-light-surface-low/90 dark:bg-dark-surface-low/90 border border-light-border/70 dark:border-dark-border p-4 flex flex-col gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-full bg-light-accent/20 dark:bg-dark-accent/20 border-2 border-light-accent dark:border-dark-accent flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-headline-lg text-light-accent dark:text-dark-accent" aria-hidden="true">graphic_eq</span>
+              </div>
+              <div>
+                <div id="active-persona-label" class="font-headline text-title-md">Tutor speaking (Charon)</div>
+                <div class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Real-time audio · Synced to Step 2/4</div>
+              </div>
+            </div>
+
+            <!-- Dual Audio Meters -->
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between text-label-md">
+                  <span class="text-light-on-muted dark:text-dark-on-muted">Your Mic</span>
+                  <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums">-18 dB</span>
+                </div>
+                <div class="flex items-end gap-1 h-6 bg-light-background dark:bg-dark-background rounded-lg p-1.5" aria-label="Student microphone meter">
+                  <span class="flex-1 h-2 rounded-sm bg-light-primary dark:bg-dark-primary"></span>
+                  <span class="flex-1 h-3 rounded-sm bg-light-primary dark:bg-dark-primary"></span>
+                  <span class="flex-1 h-4 rounded-sm bg-light-primary dark:bg-dark-primary"></span>
+                  <span class="flex-1 h-2.5 rounded-sm bg-light-primary dark:bg-dark-primary"></span>
+                  <span class="flex-1 h-1.5 rounded-sm bg-light-border dark:bg-dark-border"></span>
+                  <span class="flex-1 h-1.5 rounded-sm bg-light-border dark:bg-dark-border"></span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between text-label-md">
+                  <span class="text-light-on-muted dark:text-dark-on-muted">Tutor Audio</span>
+                  <span class="font-mono text-mono-sm text-light-accent dark:text-dark-accent tabular-nums">-8 dB</span>
+                </div>
+                <div class="flex items-end gap-1 h-6 bg-light-background dark:bg-dark-background rounded-lg p-1.5" aria-label="Tutor voice output meter">
+                  <span class="flex-1 h-2.5 rounded-sm bg-light-accent dark:bg-dark-accent"></span>
+                  <span class="flex-1 h-4 rounded-sm bg-light-accent dark:bg-dark-accent"></span>
+                  <span class="flex-1 h-3.5 rounded-sm bg-light-accent dark:bg-dark-accent"></span>
+                  <span class="flex-1 h-4 rounded-sm bg-light-accent dark:bg-dark-accent"></span>
+                  <span class="flex-1 h-3 rounded-sm bg-light-accent dark:bg-dark-accent"></span>
+                  <span class="flex-1 h-2 rounded-sm bg-light-border dark:bg-dark-border"></span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Persona Picker (6 Personas) -->
+          <section class="flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-headline text-title-md">Voice Persona</h3>
+              <span class="text-label-md text-light-on-muted dark:text-dark-on-muted">6 voices</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-persona="Charon" aria-pressed="true" class="persona-card text-left rounded-xl bg-light-primary/15 dark:bg-dark-primary/20 border border-light-primary dark:border-dark-primary p-3 flex flex-col gap-0.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-headline text-title-md">Charon</span>
+                  <span class="material-symbols-outlined text-body-md text-light-primary dark:text-dark-primary" aria-hidden="true">check_circle</span>
+                </div>
+                <span class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Calm &amp; Clear</span>
+              </button>
+
+              <button type="button" data-persona="Aoede" aria-pressed="false" class="persona-card text-left rounded-xl bg-light-surface-low/80 dark:bg-dark-surface-elevated/60 border border-light-border/70 dark:border-dark-border p-3 flex flex-col gap-0.5 hover:border-light-primary dark:hover:border-dark-primary">
+                <span class="font-headline text-title-md">Aoede</span>
+                <span class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Warm &amp; Encouraging</span>
+              </button>
+
+              <button type="button" data-persona="Kore" aria-pressed="false" class="persona-card text-left rounded-xl bg-light-surface-low/80 dark:bg-dark-surface-elevated/60 border border-light-border/70 dark:border-dark-border p-3 flex flex-col gap-0.5 hover:border-light-primary dark:hover:border-dark-primary">
+                <span class="font-headline text-title-md">Kore</span>
+                <span class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Crisp &amp; Concise</span>
+              </button>
+
+              <button type="button" data-persona="Puck" aria-pressed="false" class="persona-card text-left rounded-xl bg-light-surface-low/80 dark:bg-dark-surface-elevated/60 border border-light-border/70 dark:border-dark-border p-3 flex flex-col gap-0.5 hover:border-light-primary dark:hover:border-dark-primary">
+                <span class="font-headline text-title-md">Puck</span>
+                <span class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Upbeat &amp; Curious</span>
+              </button>
+
+              <button type="button" data-persona="Fenrir" aria-pressed="false" class="persona-card text-left rounded-xl bg-light-surface-low/80 dark:bg-dark-surface-elevated/60 border border-light-border/70 dark:border-dark-border p-3 flex flex-col gap-0.5 hover:border-light-primary dark:hover:border-dark-primary">
+                <span class="font-headline text-title-md">Fenrir</span>
+                <span class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Deep &amp; Measured</span>
+              </button>
+
+              <button type="button" data-persona="Zephyr" aria-pressed="false" class="persona-card text-left rounded-xl bg-light-surface-low/80 dark:bg-dark-surface-elevated/60 border border-light-border/70 dark:border-dark-border p-3 flex flex-col gap-0.5 hover:border-light-primary dark:hover:border-dark-primary">
+                <span class="font-headline text-title-md">Zephyr</span>
+                <span class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Gentle &amp; Patient</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Language & Mic Sensitivity -->
+          <section class="grid grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1">
+              <label for="drawer-lang" class="text-label-md text-light-on-muted dark:text-dark-on-muted">Language (14)</label>
+              <select id="drawer-lang" class="h-9 rounded-xl bg-light-surface-low dark:bg-dark-surface-elevated border border-light-border dark:border-dark-border text-body-sm px-2.5">
+                <option selected>Auto (English)</option>
+                <option>العربية (Arabic)</option>
+                <option>Español</option>
+                <option>Français</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="drawer-vad" class="text-label-md text-light-on-muted dark:text-dark-on-muted">Mic Sensitivity</label>
+              <select id="drawer-vad" class="h-9 rounded-xl bg-light-surface-low dark:bg-dark-surface-elevated border border-light-border dark:border-dark-border text-body-sm px-2.5">
+                <option>High</option>
+                <option selected>Balanced</option>
+                <option>Noisy Room</option>
+              </select>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- Drawer Footer Controls -->
+        <footer class="p-4 border-t border-light-border/70 dark:border-dark-border bg-light-surface-low/70 dark:bg-dark-surface-low/80 flex flex-col gap-2.5">
+          <div class="flex items-center gap-2">
+            <button type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-light-surface dark:bg-dark-surface-elevated border border-light-border dark:border-dark-border font-label text-label-md">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">mic</span>
+              <span>Mute Mic</span>
+            </button>
+            <button type="button" class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">
+              <span>Send Now</span>
+            </button>
+            <button type="button" class="inline-flex items-center justify-center h-9 px-3.5 rounded-xl bg-light-error-soft dark:bg-dark-error-soft text-light-on-error-soft dark:text-dark-on-error-soft font-label text-label-md">
+              <span>End</span>
+            </button>
+          </div>
+          <button type="button" class="w-full inline-flex items-center justify-center gap-2 h-9 rounded-xl bg-light-surface/80 dark:bg-dark-surface-elevated/80 border border-light-border/70 dark:border-dark-border font-label text-label-md">
+            <span class="material-symbols-outlined text-body-md text-warning" aria-hidden="true">pan_tool</span>
+            <span>Wait — I didn&#39;t get that</span>
+            <kbd class="px-1.5 py-0.5 rounded bg-light-background dark:bg-dark-background font-mono text-mono-sm">Space</kbd>
+          </button>
+        </footer>
+      </aside>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const label = document.getElementById('active-persona-label');
+      document.querySelectorAll('.persona-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+          document.querySelectorAll('.persona-card').forEach(function (c) {
+            c.setAttribute('aria-pressed', 'false');
+            c.classList.remove('bg-light-primary/15', 'dark:bg-dark-primary/20', 'border-light-primary', 'dark:border-dark-primary');
+            c.classList.add('bg-light-surface-low/80', 'dark:bg-dark-surface-elevated/60', 'border-light-border/70', 'dark:border-dark-border');
+          });
+          card.setAttribute('aria-pressed', 'true');
+          card.classList.add('bg-light-primary/15', 'dark:bg-dark-primary/20', 'border-light-primary', 'dark:border-dark-primary');
+          label.textContent = 'Tutor speaking (' + card.getAttribute('data-persona') + ')';
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,330 @@
+{
+  "title": "Simple Electric Circuit — Electron Flow",
+  "subtitle": "Battery Voltage, Switch Closure, Current Loop & Glowing Bulb",
+  "durationMs": 9200,
+  "elements": [
+    {
+      "id": "circuit-title",
+      "label": "Circuit Header",
+      "type": "text",
+      "start": 80,
+      "duration": 650,
+      "x": 480,
+      "y": 54,
+      "text": "Closed Circuit: V = 6V, R = 3Ω",
+      "fontSize": 28,
+      "anchor": "middle",
+      "fill": "yellow",
+      "sparkle": true
+    },
+    {
+      "id": "circuit-wire-top",
+      "label": "Upper Wire",
+      "type": "path",
+      "start": 350,
+      "duration": 750,
+      "d": "M 190 218 L 190 130 L 770 130 L 770 216",
+      "stroke": "sky",
+      "strokeWidth": 3.4,
+      "sparkle": true
+    },
+    {
+      "id": "circuit-wire-bottom",
+      "label": "Return Wire",
+      "type": "path",
+      "start": 850,
+      "duration": 750,
+      "d": "M 770 286 L 770 376 L 190 376 L 190 286",
+      "stroke": "sky",
+      "strokeWidth": 3.4,
+      "sparkle": true
+    },
+    {
+      "id": "electron-loop",
+      "label": "Electron Loop Guide",
+      "type": "path",
+      "start": 0,
+      "duration": 100,
+      "d": "M 190 250 L 190 130 L 770 130 L 770 376 L 190 376 Z",
+      "stroke": "sky",
+      "strokeWidth": 1,
+      "opacity": 0
+    },
+    {
+      "id": "circuit-battery",
+      "label": "6V Battery (drag me!)",
+      "type": "use",
+      "symbolId": "battery",
+      "start": 1200,
+      "duration": 550,
+      "x": 190,
+      "y": 252,
+      "scale": 1.05,
+      "draggable": true
+    },
+    {
+      "id": "battery-label",
+      "label": "Battery Voltage Label",
+      "type": "text",
+      "start": 1450,
+      "duration": 450,
+      "x": 110,
+      "y": 258,
+      "text": "6 V",
+      "fontSize": 24,
+      "anchor": "middle",
+      "fill": "amber"
+    },
+    {
+      "id": "circuit-resistor",
+      "label": "3Ω Resistor",
+      "type": "use",
+      "symbolId": "resistor",
+      "start": 1650,
+      "duration": 550,
+      "x": 480,
+      "y": 376
+    },
+    {
+      "id": "resistor-label",
+      "label": "Resistor Value Label",
+      "type": "text",
+      "start": 1850,
+      "duration": 450,
+      "x": 480,
+      "y": 420,
+      "text": "R = 3 Ω",
+      "fontSize": 21,
+      "anchor": "middle",
+      "fill": "orange"
+    },
+    {
+      "id": "circuit-bulb",
+      "label": "Light Bulb (drag me!)",
+      "type": "use",
+      "symbolId": "bulb",
+      "start": 1950,
+      "duration": 600,
+      "x": 770,
+      "y": 252,
+      "scale": 1.1,
+      "draggable": true
+    },
+    {
+      "id": "bulb-label",
+      "label": "Bulb Load Label",
+      "type": "text",
+      "start": 2150,
+      "duration": 450,
+      "x": 855,
+      "y": 258,
+      "text": "Bulb",
+      "fontSize": 22,
+      "anchor": "middle",
+      "fill": "yellow"
+    },
+    {
+      "id": "circuit-switch-base",
+      "label": "Circuit Switch Contacts",
+      "type": "circle",
+      "start": 2350,
+      "duration": 300,
+      "cx": 455,
+      "cy": 130,
+      "r": 5,
+      "stroke": "emerald",
+      "fill": "emerald",
+      "fillOpacity": 0.7
+    },
+    {
+      "id": "circuit-switch-blade",
+      "label": "Switch Lever (Closes at 3.2s)",
+      "type": "line",
+      "start": 2450,
+      "duration": 450,
+      "x1": 455,
+      "y1": 130,
+      "x2": 506,
+      "y2": 106,
+      "stroke": "yellow",
+      "strokeWidth": 3.8,
+      "keyframes": {
+        "y2": [
+          { "t": 2900, "value": 106 },
+          { "t": 3350, "value": 130, "easing": "spring" }
+        ]
+      }
+    },
+    {
+      "id": "ohms-law-eq",
+      "label": "Ohm's Law Formula",
+      "type": "equation",
+      "start": 2500,
+      "duration": 800,
+      "x": 385,
+      "y": 218,
+      "width": 210,
+      "height": 60,
+      "latex": "I = \\frac{V}{R} = \\frac{6}{3} = 2\\,\\text{A}",
+      "fontSize": 22,
+      "fill": "emerald",
+      "sparkle": true
+    },
+    {
+      "id": "electron-1",
+      "label": "Electron 1",
+      "type": "circle",
+      "start": 3400,
+      "duration": 200,
+      "cx": 0,
+      "cy": 0,
+      "r": 6,
+      "stroke": "cyan",
+      "strokeWidth": 2,
+      "fill": "cyan",
+      "fillOpacity": 0.9,
+      "motions": [
+        { "type": "follow_path", "pathId": "electron-loop", "start": 3400, "duration": 3600, "easing": "linear", "loop": true }
+      ]
+    },
+    {
+      "id": "electron-2",
+      "label": "Electron 2",
+      "type": "circle",
+      "start": 4000,
+      "duration": 200,
+      "cx": 0,
+      "cy": 0,
+      "r": 6,
+      "stroke": "cyan",
+      "strokeWidth": 2,
+      "fill": "cyan",
+      "fillOpacity": 0.9,
+      "motions": [
+        { "type": "follow_path", "pathId": "electron-loop", "start": 4000, "duration": 3600, "easing": "linear", "loop": true }
+      ]
+    },
+    {
+      "id": "electron-3",
+      "label": "Electron 3",
+      "type": "circle",
+      "start": 4600,
+      "duration": 200,
+      "cx": 0,
+      "cy": 0,
+      "r": 6,
+      "stroke": "cyan",
+      "strokeWidth": 2,
+      "fill": "cyan",
+      "fillOpacity": 0.9,
+      "motions": [
+        { "type": "follow_path", "pathId": "electron-loop", "start": 4600, "duration": 3600, "easing": "linear", "loop": true }
+      ]
+    },
+    {
+      "id": "electron-4",
+      "label": "Electron 4",
+      "type": "circle",
+      "start": 5200,
+      "duration": 200,
+      "cx": 0,
+      "cy": 0,
+      "r": 6,
+      "stroke": "cyan",
+      "strokeWidth": 2,
+      "fill": "cyan",
+      "fillOpacity": 0.9,
+      "motions": [
+        { "type": "follow_path", "pathId": "electron-loop", "start": 5200, "duration": 3600, "easing": "linear", "loop": true }
+      ]
+    },
+    {
+      "id": "electron-5",
+      "label": "Electron 5",
+      "type": "circle",
+      "start": 5800,
+      "duration": 200,
+      "cx": 0,
+      "cy": 0,
+      "r": 6,
+      "stroke": "cyan",
+      "strokeWidth": 2,
+      "fill": "cyan",
+      "fillOpacity": 0.9,
+      "motions": [
+        { "type": "follow_path", "pathId": "electron-loop", "start": 5800, "duration": 3600, "easing": "linear", "loop": true }
+      ]
+    },
+    {
+      "id": "bulb-glow-halo",
+      "label": "Bulb Light Halo",
+      "type": "circle",
+      "start": 4150,
+      "duration": 550,
+      "cx": 770,
+      "cy": 244,
+      "r": 46,
+      "stroke": "yellow",
+      "strokeWidth": 2,
+      "fill": "yellow",
+      "fillOpacity": 0.3,
+      "motions": [
+        { "type": "pulse", "start": 4200, "minScale": 0.92, "maxScale": 1.16, "frequency": 1.8 }
+      ]
+    },
+    {
+      "id": "bulb-rays",
+      "label": "Light Rays",
+      "type": "path",
+      "start": 4300,
+      "duration": 650,
+      "d": "M 770 185 L 770 168 M 822 204 L 836 192 M 832 244 L 850 244 M 718 204 L 704 192 M 708 244 L 690 244",
+      "stroke": "yellow",
+      "strokeWidth": 2.6
+    },
+    {
+      "id": "bulb-sparkles",
+      "label": "Bulb Glow Sparkles",
+      "type": "emitter",
+      "start": 4300,
+      "duration": 4600,
+      "x": 770,
+      "y": 244,
+      "preset": "sparkle",
+      "spreadDeg": 360,
+      "speed": 45,
+      "gravity": -10,
+      "rate": 10,
+      "maxParticles": 16,
+      "lifetimeMs": 700,
+      "size": 5,
+      "color": "yellow"
+    }
+  ],
+  "captions": [
+    {
+      "id": "cap-parts",
+      "start": 0,
+      "duration": 2400,
+      "text": "Step 1: Connect a 6V battery, wires, 3Ω resistor, and light bulb."
+    },
+    {
+      "id": "cap-switch",
+      "start": 2400,
+      "duration": 1700,
+      "text": "Step 2: Close the switch — Ohm's Law gives I = 6V / 3Ω = 2 Amperes."
+    },
+    {
+      "id": "cap-flow",
+      "start": 4100,
+      "duration": 2600,
+      "text": "Step 3: Electrons flow continuously around the closed loop and heat the filament."
+    },
+    {
+      "id": "cap-glow",
+      "start": 6700,
+      "duration": 2500,
+      "text": "The bulb shines brightly as electrical energy turns into light and heat!"
+    }
+  ]
+}

@@ -1,0 +1,398 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive AI Tutor — Glassmorphic Workspace</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'chalkboard': '#132E21',
+            'chalkboard-surface': '#193B2A',
+            'chalkboard-border': '#2B5B42',
+            'on-chalkboard': '#ECF7F0',
+            'chalk-yellow': '#FDE047',
+            'chalk-cyan': '#67E8F9',
+            'success': '#34D399',
+            'warning': '#FBBF24',
+            'light-background': '#EEF2F7',
+            'light-surface': '#FFFFFF',
+            'light-surface-low': '#F8FAFC',
+            'light-on-surface': '#0F172A',
+            'light-on-muted': '#475569',
+            'light-border': '#CBD5E1',
+            'light-primary': '#2563EB',
+            'light-on-primary': '#FFFFFF',
+            'light-accent': '#059669',
+            'light-on-accent': '#FFFFFF',
+            'light-error': '#DC2626',
+            'light-error-soft': '#FEE2E2',
+            'light-on-error-soft': '#991B1B',
+            'dark-background': '#0B0F17',
+            'dark-surface': '#131926',
+            'dark-surface-low': '#0F141F',
+            'dark-surface-elevated': '#1C2436',
+            'dark-on-surface': '#F1F5F9',
+            'dark-on-muted': '#94A3B8',
+            'dark-border': '#273248',
+            'dark-primary': '#60A5FA',
+            'dark-on-primary': '#08172E',
+            'dark-accent': '#34D399',
+            'dark-on-accent': '#032619',
+            'dark-error': '#F87171',
+            'dark-error-soft': '#451A1A',
+            'dark-on-error-soft': '#FECACA'
+          },
+          fontFamily: {
+            'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'body': ['"Inter"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace']
+          },
+          fontSize: {
+            'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+            'headline-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+            'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+            'body-md': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+            'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+            'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+            'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }]
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .glass-ambient {
+      background-image:
+        radial-gradient(circle at 18% 18%, rgba(96, 165, 250, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 80%, rgba(52, 211, 153, 0.10), transparent 40%);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-surface dark:text-dark-on-surface font-body antialiased glass-ambient">
+
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- GLASSMORPHIC TOP BAR -->
+    <header class="sticky top-0 z-30 h-14 bg-light-surface/75 dark:bg-dark-surface/70 backdrop-blur-xl border-b border-light-border/70 dark:border-dark-border/80 px-5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center font-headline text-headline-md shadow-sm" aria-hidden="true">π</div>
+        <div class="flex items-baseline gap-2">
+          <h1 class="font-headline text-title-md">Interactive AI Tutor</h1>
+          <span class="hidden sm:inline text-label-md text-light-on-muted dark:text-dark-on-muted">Study Studio</span>
+        </div>
+      </div>
+
+      <!-- Unified Glass Status Pill -->
+      <div class="hidden md:flex items-center gap-3 px-4 py-1.5 rounded-full bg-light-surface-low/80 dark:bg-dark-surface-elevated/70 backdrop-blur-md border border-light-border/70 dark:border-dark-border text-label-md">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span>Studio Ready</span>
+        </span>
+        <span class="text-light-on-muted dark:text-dark-on-muted" aria-hidden="true">·</span>
+        <span class="inline-flex items-center gap-1.5 text-light-accent dark:text-dark-accent">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">graphic_eq</span>
+          <span>Voice Speaking</span>
+        </span>
+        <span class="text-light-on-muted dark:text-dark-on-muted" aria-hidden="true">·</span>
+        <span class="text-light-on-muted dark:text-dark-on-muted">Board Synced <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">42ms</span></span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="theme-toggle-btn" type="button" aria-label="Toggle theme" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-light-surface/70 dark:bg-dark-surface-elevated/70 border border-light-border/70 dark:border-dark-border hover:opacity-90">
+          <span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">light_mode</span>
+        </button>
+        <button id="open-trace-btn" type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-light-surface/70 dark:bg-dark-surface-elevated/70 border border-light-border/70 dark:border-dark-border text-light-on-muted dark:text-dark-on-muted font-label text-label-md hover:text-light-on-surface dark:hover:text-dark-on-surface">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">timeline</span>
+          <span>Sync Trace</span>
+          <span class="px-1.5 py-0.5 rounded-full bg-light-surface-low dark:bg-dark-surface font-mono text-mono-sm tabular-nums">4</span>
+        </button>
+        <button id="open-settings-btn" type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-light-surface/70 dark:bg-dark-surface-elevated/70 border border-light-border/70 dark:border-dark-border font-label text-label-md">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">tune</span>
+          <span>Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-4 p-4">
+
+      <!-- LEFT PANE: GLASS BOARD WORKSPACE -->
+      <section aria-label="Shared Visual Board" class="flex flex-col gap-4">
+
+        <!-- Floating Glass Board Strip -->
+        <div class="rounded-2xl bg-light-surface/75 dark:bg-dark-surface/65 backdrop-blur-xl border border-light-border/70 dark:border-dark-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-light-primary/15 dark:bg-dark-primary/20 text-light-primary dark:text-dark-primary font-label text-label-md">
+              <span>1. Gradient Descent</span>
+              <span class="px-1.5 py-0.5 rounded bg-light-accent dark:bg-dark-accent text-light-on-accent dark:text-dark-on-accent text-label-md">Live</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-2 px-3 py-1 rounded-xl text-light-on-muted dark:text-dark-on-muted hover:bg-light-surface-low/60 dark:hover:bg-dark-surface-elevated/60 font-label text-label-md">
+              <span>2. Double-Slit Interference</span>
+              <span class="px-1.5 py-0.5 rounded bg-chalkboard text-on-chalkboard text-label-md">Chalk</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 p-0.5 border border-light-border/70 dark:border-dark-border" role="group" aria-label="Board style">
+              <button type="button" data-board-style="whiteboard" class="px-2.5 py-1 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">Whiteboard</button>
+              <button type="button" data-board-style="chalkboard" class="px-2.5 py-1 rounded-lg text-light-on-muted dark:text-dark-on-muted font-label text-label-md">Chalkboard</button>
+            </div>
+            <select aria-label="Visual mode" class="h-8 rounded-xl bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 border border-light-border/70 dark:border-dark-border font-label text-label-md py-0 pl-3 pr-7">
+              <option selected>Mode: Auto</option>
+              <option>Mode: Whiteboard</option>
+              <option>Mode: Chalk Scene</option>
+              <option>Mode: Structured</option>
+              <option>Mode: Simulation</option>
+            </select>
+            <button type="button" class="inline-flex items-center gap-1 h-8 px-3 rounded-xl text-light-on-muted dark:text-dark-on-muted hover:text-light-error dark:hover:text-dark-error font-label text-label-md">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">layers_clear</span>
+              <span>Clear</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Focused Glass Whiteboard Card -->
+        <article class="rounded-2xl bg-light-surface/80 dark:bg-dark-surface/70 backdrop-blur-xl border border-light-border/80 dark:border-dark-border p-5 flex flex-col gap-4 shadow-lg">
+          <header class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="w-7 h-7 rounded-lg bg-light-primary/15 dark:bg-dark-primary/20 text-light-primary dark:text-dark-primary inline-flex items-center justify-center font-mono text-mono-sm font-semibold tabular-nums">1</span>
+              <div>
+                <h2 class="font-headline text-headline-md">Gradient Descent</h2>
+                <p class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Minimizing loss J(θ) step by step</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-accent/15 dark:bg-dark-accent/15 text-light-accent dark:text-dark-accent font-label text-label-md">
+                <span class="w-2 h-2 rounded-full bg-light-accent dark:bg-dark-accent" aria-hidden="true"></span>
+                <span>Explaining · Step 2/4</span>
+              </span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 text-light-on-muted dark:text-dark-on-muted font-label text-label-md">
+                <span class="material-symbols-outlined text-body-sm text-light-primary dark:text-dark-primary" aria-hidden="true">ads_click</span>
+                <span>Tangent Slope</span>
+              </span>
+            </div>
+          </header>
+
+          <!-- Step Timeline & Minimal Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Drawing steps">
+              <button type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-light-surface-low dark:bg-dark-surface-elevated font-label text-label-md">
+                <span class="material-symbols-outlined text-body-sm text-success" aria-hidden="true">check_circle</span>
+                <span>1. Setup</span>
+              </button>
+              <button type="button" aria-selected="true" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">
+                <span>2. Gradient</span>
+              </button>
+              <button type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-dashed border-light-border dark:border-dark-border text-light-on-muted dark:text-dark-on-muted font-label text-label-md">
+                <span>3. Step</span>
+              </button>
+              <button type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-dashed border-light-border dark:border-dark-border text-light-on-muted dark:text-dark-on-muted font-label text-label-md">
+                <span>4. Converge</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button type="button" aria-label="Replay" class="w-8 h-8 rounded-lg bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 inline-flex items-center justify-center"><span class="material-symbols-outlined text-body-md" aria-hidden="true">replay</span></button>
+              <button type="button" aria-label="Pause" class="w-8 h-8 rounded-lg bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 inline-flex items-center justify-center"><span class="material-symbols-outlined text-body-md" aria-hidden="true">pause</span></button>
+              <button type="button" class="h-8 px-2.5 rounded-lg bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 font-mono text-mono-sm">1×</button>
+              <button type="button" class="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-light-primary/15 dark:bg-dark-primary/20 text-light-primary dark:text-dark-primary font-label text-label-md">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">gesture</span>
+                <span>Circle to Ask</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Whiteboard Stage -->
+          <div class="rounded-xl bg-light-surface-low/90 dark:bg-dark-surface-low/90 border border-light-border/70 dark:border-dark-border overflow-hidden">
+            <svg viewBox="0 0 760 280" class="w-full h-auto block" role="img" aria-label="Gradient descent loss curve">
+              <defs>
+                <pattern id="glass-grid" width="38" height="38" patternUnits="userSpaceOnUse">
+                  <path d="M 38 0 L 0 0 0 38" fill="none" stroke="currentColor" stroke-opacity="0.05" stroke-width="1"></path>
+                </pattern>
+              </defs>
+              <rect width="760" height="280" fill="url(#glass-grid)" class="text-light-on-surface dark:text-dark-on-surface"></rect>
+              <line x1="72" y1="236" x2="690" y2="236" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"></line>
+              <line x1="72" y1="30" x2="72" y2="236" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"></line>
+              <path d="M 122 48 Q 380 365 638 48" fill="none" stroke="#60A5FA" stroke-width="3.5" stroke-linecap="round"></path>
+              <circle cx="380" cy="206" r="5" fill="#34D399"></circle>
+              <text x="380" y="258" text-anchor="middle" fill="#34D399" font-family="Inter, sans-serif" font-size="12" font-weight="600">Global Minimum (∇J = 0)</text>
+              <line x1="148" y1="80" x2="294" y2="192" stroke="#FBBF24" stroke-width="2.5" stroke-dasharray="6 4"></line>
+              <text x="128" y="70" fill="#FBBF24" font-family="Inter, sans-serif" font-size="13" font-weight="600">Tangent Slope (∂J/∂θ &lt; 0)</text>
+              <circle cx="240" cy="150" r="14" fill="none" stroke="#FBBF24" stroke-width="2" stroke-opacity="0.5"></circle>
+              <circle cx="220" cy="134" r="9" fill="#60A5FA"></circle>
+              <line x1="220" y1="134" x2="288" y2="134" stroke="#34D399" stroke-width="3" stroke-linecap="round"></line>
+              <polygon points="296,134 284,128 284,140" fill="#34D399"></polygon>
+              <text x="258" y="118" text-anchor="middle" fill="#34D399" font-family="JetBrains Mono, monospace" font-size="12">−α∇J</text>
+            </svg>
+          </div>
+
+          <div class="border-l-2 border-light-accent dark:border-dark-accent pl-3">
+            <p dir="auto" class="text-body-sm text-light-on-muted dark:text-dark-on-muted">
+              Notice how the tangent slope is negative here, so stepping in the opposite direction moves θₜ closer to the valley.
+            </p>
+          </div>
+
+          <footer class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-light-border/70 dark:border-dark-border">
+            <div class="flex items-center gap-3">
+              <label for="lr-slider-g" class="font-label text-label-md text-light-on-muted dark:text-dark-on-muted">Learning rate (α)</label>
+              <input id="lr-slider-g" type="range" min="0.02" max="0.40" step="0.02" value="0.10" class="w-36 accent-light-primary dark:accent-dark-primary">
+              <span class="font-mono text-mono-sm tabular-nums">0.10</span>
+            </div>
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 font-label text-label-md">
+              <span class="w-2 h-2 rounded-full bg-light-accent dark:bg-dark-accent" aria-hidden="true"></span>
+              <span>Show gradient: ON</span>
+            </button>
+          </footer>
+        </article>
+
+        <!-- Paused Chalk Card -->
+        <article class="rounded-2xl bg-light-surface/65 dark:bg-dark-surface/55 backdrop-blur-lg border border-light-border/60 dark:border-dark-border p-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span class="w-7 h-7 rounded-lg bg-chalkboard border border-chalkboard-border text-on-chalkboard inline-flex items-center justify-center font-mono text-mono-sm font-semibold">2</span>
+            <div>
+              <h3 class="font-headline text-title-md">Double-Slit Interference</h3>
+              <p class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Chalk Scene · 0:14 / 0:32 · Voice Sync</p>
+            </div>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 text-light-on-muted dark:text-dark-on-muted font-label text-label-md">Paused · Click to focus</span>
+        </article>
+
+      </section>
+
+      <!-- RIGHT PANE: GLASS DIALOGUE & VOICE DOCK -->
+      <aside aria-label="Tutor Dialogue and Voice Controls" class="rounded-2xl bg-light-surface/75 dark:bg-dark-surface/65 backdrop-blur-xl border border-light-border/70 dark:border-dark-border flex flex-col overflow-hidden">
+        <div class="px-5 py-3 flex items-center justify-between gap-2 border-b border-light-border/70 dark:border-dark-border">
+          <div class="flex items-center gap-2 shrink-0">
+            <h2 class="font-headline text-title-md">Tutor Dialogue</h2>
+            <span class="px-2 py-0.5 rounded-full bg-light-surface-low dark:bg-dark-surface-elevated font-mono text-mono-sm tabular-nums">4</span>
+          </div>
+          <select aria-label="Chat model" class="h-7 rounded-lg bg-light-surface-low/80 dark:bg-dark-surface-elevated/80 border border-light-border/70 dark:border-dark-border font-label text-label-md py-0 pl-2 pr-6">
+            <option selected>Deep Reasoner</option>
+            <option>Fast</option>
+          </select>
+        </div>
+
+        <div class="flex-1 p-4 flex flex-col gap-3.5 overflow-y-auto">
+          <div class="flex flex-col gap-1 items-end">
+            <span class="text-label-md text-light-on-muted dark:text-dark-on-muted">You · Text</span>
+            <div dir="auto" class="max-w-[88%] rounded-2xl rounded-tr-sm bg-light-primary/15 dark:bg-dark-surface-elevated/90 px-3.5 py-2.5 text-body-md">
+              How does gradient descent know which way to step?
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1 items-start">
+            <span class="text-label-md text-light-on-muted dark:text-dark-on-muted">Tutor · Voice</span>
+            <div dir="auto" class="max-w-[94%] rounded-2xl rounded-tl-sm bg-light-surface-low/90 dark:bg-dark-surface-low/90 border border-light-border/60 dark:border-dark-border px-3.5 py-2.5 flex flex-col gap-2">
+              <p class="text-body-md">It measures the tangent slope at θₜ and steps opposite to it:</p>
+              <div class="rounded-lg bg-light-background dark:bg-dark-background px-3 py-1.5 font-mono text-mono-sm">θ_next = θₜ − α · ∇J(θₜ)</div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1 items-end">
+            <span class="text-label-md text-light-on-muted dark:text-dark-on-muted">You · Text</span>
+            <div dir="auto" class="max-w-[88%] rounded-2xl rounded-tr-sm bg-light-primary/15 dark:bg-dark-surface-elevated/90 px-3.5 py-2.5 text-body-md">
+              هل يمكنك توضيح تأثير معدل التعلم؟
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1 items-start">
+            <span class="inline-flex items-center gap-1.5 text-label-md text-light-accent dark:text-dark-accent">
+              <span class="w-1.5 h-1.5 rounded-full bg-light-accent dark:bg-dark-accent" aria-hidden="true"></span>
+              <span>Tutor · Voice live</span>
+            </span>
+            <div dir="auto" class="max-w-[94%] rounded-2xl rounded-tl-sm bg-light-surface-low/90 dark:bg-dark-surface-low/90 border border-light-accent/40 dark:border-dark-accent/40 px-3.5 py-2.5 text-body-md">
+              Try dragging the learning rate slider on the board to see how larger α values take bigger steps…
+            </div>
+          </div>
+        </div>
+
+        <!-- Composer -->
+        <div class="p-3.5 border-t border-light-border/70 dark:border-dark-border flex flex-col gap-2">
+          <div class="rounded-xl bg-light-surface-low/80 dark:bg-dark-surface-elevated/70 border border-light-border/70 dark:border-dark-border p-2 flex items-end gap-2">
+            <textarea rows="2" dir="auto" placeholder="Ask anything by text or voice…" class="flex-1 bg-transparent border-0 text-body-md p-1 resize-none focus:ring-0"></textarea>
+            <button type="button" class="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md shrink-0">
+              <span class="material-symbols-outlined text-body-sm" aria-hidden="true">volume_up</span>
+              <span>Speak</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Voice Dock -->
+        <div class="p-3.5 border-t border-light-border/70 dark:border-dark-border bg-light-surface-low/70 dark:bg-dark-surface-low/80 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-full bg-light-accent/20 dark:bg-dark-accent/20 border border-light-accent dark:border-dark-accent flex items-center justify-center">
+                <span class="material-symbols-outlined text-headline-md text-light-accent dark:text-dark-accent" aria-hidden="true">graphic_eq</span>
+              </div>
+              <div>
+                <div class="font-headline text-title-md">Tutor speaking (Charon)</div>
+                <div class="text-body-sm text-light-on-muted dark:text-dark-on-muted">Synced to Step 2/4 · English</div>
+              </div>
+            </div>
+            <button type="button" class="h-8 px-3 rounded-lg bg-light-error-soft dark:bg-dark-error-soft text-light-on-error-soft dark:text-dark-on-error-soft font-label text-label-md">End Live</button>
+          </div>
+
+          <button type="button" class="w-full inline-flex items-center justify-center gap-2 h-9 rounded-xl bg-light-surface/80 dark:bg-dark-surface-elevated/80 border border-light-border/70 dark:border-dark-border font-label text-label-md">
+            <span class="material-symbols-outlined text-body-md text-warning" aria-hidden="true">pan_tool</span>
+            <span>Wait — I didn&#39;t get that</span>
+            <kbd class="px-1.5 py-0.5 rounded bg-light-background dark:bg-dark-background font-mono text-mono-sm">Space</kbd>
+          </button>
+        </div>
+      </aside>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const htmlEl = document.documentElement;
+      const themeIcon = document.getElementById('theme-icon');
+      document.getElementById('theme-toggle-btn').addEventListener('click', function () {
+        const isDark = htmlEl.classList.toggle('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+      const stage = document.querySelector('article svg')?.parentElement;
+      document.querySelectorAll('[data-board-style]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const style = btn.getAttribute('data-board-style');
+          document.querySelectorAll('[data-board-style]').forEach(function (b) {
+            b.className = b === btn
+              ? 'px-2.5 py-1 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md'
+              : 'px-2.5 py-1 rounded-lg text-light-on-muted dark:text-dark-on-muted font-label text-label-md';
+          });
+          if (!stage) return;
+          if (style === 'chalkboard') {
+            stage.className = 'rounded-xl bg-chalkboard border-2 border-chalkboard-border text-on-chalkboard overflow-hidden';
+          } else {
+            stage.className = 'rounded-xl bg-light-surface-low/90 dark:bg-dark-surface-low/90 border border-light-border/70 dark:border-dark-border overflow-hidden';
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

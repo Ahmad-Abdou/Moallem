@@ -1,0 +1,439 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Whiteboard Focus Mode — Interactive AI Tutor</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'success': '#34D399',
+            'warning': '#FBBF24',
+            'light-background': '#F8FAFC',
+            'light-surface': '#FFFFFF',
+            'light-surface-low': '#F1F5F9',
+            'light-on-surface': '#0F172A',
+            'light-on-muted': '#475569',
+            'light-border': '#E2E8F0',
+            'light-primary': '#2563EB',
+            'light-on-primary': '#FFFFFF',
+            'light-accent': '#059669',
+            'light-on-accent': '#FFFFFF',
+            'dark-background': '#0D1016',
+            'dark-surface': '#151A23',
+            'dark-surface-elevated': '#1E2532',
+            'dark-on-surface': '#F1F5F9',
+            'dark-on-muted': '#94A3B8',
+            'dark-border': '#283142',
+            'dark-primary': '#60A5FA',
+            'dark-on-primary': '#08172E',
+            'dark-accent': '#34D399',
+            'dark-on-accent': '#032619'
+          },
+          fontFamily: {
+            'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'body': ['"Inter"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace']
+          },
+          fontSize: {
+            'headline-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+            'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+            'body-md': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+            'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+            'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+            'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }]
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] relative flex flex-col justify-between p-5" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- FLOATING TOP BAR (Minimalist) -->
+    <header class="relative z-20 flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: Exit Focus + Topic Breadcrumb -->
+      <div class="inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-light-surface/85 dark:bg-dark-surface/80 backdrop-blur-xl border border-light-border dark:border-dark-border shadow-sm">
+        <button type="button" class="inline-flex items-center gap-1.5 text-label-md text-light-on-muted dark:text-dark-on-muted hover:text-light-on-surface dark:hover:text-dark-on-surface">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span>
+          <span>Split View</span>
+        </button>
+        <span class="text-light-on-muted dark:text-dark-on-muted" aria-hidden="true">/</span>
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-md bg-light-primary/15 dark:bg-dark-primary/20 text-light-primary dark:text-dark-primary inline-flex items-center justify-center font-mono text-mono-sm font-semibold">1</span>
+          <h1 class="font-headline text-title-md">Gradient Descent</h1>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full bg-light-accent/15 dark:bg-dark-accent/15 text-light-accent dark:text-dark-accent font-label text-label-md">
+          Step 2/4 · Tangent Slope
+        </span>
+      </div>
+
+      <!-- Right: Board Style + Parameter Quick Pill + Theme -->
+      <div class="inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-light-surface/85 dark:bg-dark-surface/80 backdrop-blur-xl border border-light-border dark:border-dark-border shadow-sm">
+        <div class="inline-flex rounded-lg bg-light-surface-low dark:bg-dark-surface-elevated p-0.5" role="group" aria-label="Board style">
+          <button type="button" data-focus-style="whiteboard" class="px-2.5 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">Whiteboard</button>
+          <button type="button" data-focus-style="chalkboard" class="px-2.5 py-1 rounded-md text-light-on-muted dark:text-dark-on-muted font-label text-label-md">Chalkboard</button>
+        </div>
+        <span class="text-light-on-muted dark:text-dark-on-muted" aria-hidden="true">|</span>
+        <label for="focus-lr" class="font-label text-label-md text-light-on-muted dark:text-dark-on-muted">α</label>
+        <input id="focus-lr" type="range" min="0.02" max="0.40" step="0.02" value="0.10" class="w-24 accent-light-primary dark:accent-dark-primary">
+        <span id="focus-lr-val" class="font-mono text-mono-sm tabular-nums">0.10</span>
+        <span class="text-light-on-muted dark:text-dark-on-muted" aria-hidden="true">|</span>
+        <button id="theme-toggle-btn" type="button" aria-label="Toggle theme" class="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-light-surface-low dark:hover:bg-dark-surface-elevated">
+          <span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">light_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- FULL-CANVAS INTERACTIVE WHITEBOARD -->
+    <main class="relative flex-1 flex items-center justify-center">
+      <div id="focus-board-frame" class="relative w-full max-w-6xl rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border overflow-hidden shadow-xl">
+
+        <!-- Left Floating Drawing & Editing Dock -->
+        <div aria-label="Board drawing and editing tools" class="absolute left-4 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1.5 p-2 rounded-2xl bg-light-surface/90 dark:bg-dark-surface-elevated/90 backdrop-blur-xl border border-light-border dark:border-dark-border shadow-lg">
+          <button type="button" data-tool="select" aria-pressed="true" title="Select, Move &amp; Resize any element" class="tool-btn w-9 h-9 rounded-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_selector_tool</span>
+          </button>
+          <button type="button" data-tool="pen" aria-pressed="false" title="Freehand Pen" class="tool-btn w-9 h-9 rounded-xl text-light-on-muted dark:text-dark-on-muted hover:bg-light-surface-low dark:hover:bg-dark-surface inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">edit</span>
+          </button>
+          <button type="button" data-tool="eraser" aria-pressed="false" title="Erase student or tutor strokes" class="tool-btn w-9 h-9 rounded-xl text-light-on-muted dark:text-dark-on-muted hover:bg-light-surface-low dark:hover:bg-dark-surface inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">ink_eraser</span>
+          </button>
+
+          <div class="w-6 h-px bg-light-border dark:bg-dark-border my-0.5"></div>
+
+          <!-- Colorize Swatches -->
+          <div class="flex flex-col items-center gap-1.5 py-0.5" role="group" aria-label="Colorize selected or new stroke">
+            <button type="button" data-color="#60A5FA" aria-label="Blue" class="swatch-btn w-5 h-5 rounded-full bg-dark-primary ring-2 ring-offset-2 ring-light-on-surface dark:ring-dark-on-surface"></button>
+            <button type="button" data-color="#34D399" aria-label="Emerald" class="swatch-btn w-5 h-5 rounded-full bg-dark-accent"></button>
+            <button type="button" data-color="#FBBF24" aria-label="Amber" class="swatch-btn w-5 h-5 rounded-full bg-warning"></button>
+            <button type="button" data-color="#F1F5F9" aria-label="Chalk White" class="swatch-btn w-5 h-5 rounded-full bg-dark-on-surface border border-light-border dark:border-dark-border"></button>
+          </div>
+
+          <div class="w-6 h-px bg-light-border dark:bg-dark-border my-0.5"></div>
+
+          <!-- AI Shape Assist Toggle -->
+          <button id="shape-assist-btn" type="button" aria-pressed="true" title="AI Shape Assist: cleans up rough mouse drawings into crisp shapes" class="w-9 h-9 rounded-xl bg-light-accent/20 dark:bg-dark-accent/20 text-light-accent dark:text-dark-accent border border-light-accent/50 dark:border-dark-accent/50 inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">auto_fix_high</span>
+          </button>
+
+          <button type="button" aria-label="Undo" class="w-9 h-9 rounded-xl text-light-on-muted dark:text-dark-on-muted hover:bg-light-surface-low dark:hover:bg-dark-surface inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">undo</span>
+          </button>
+        </div>
+
+        <!-- Top-Right AI Shape Assist Status Pill -->
+        <div class="absolute top-4 left-20 z-20 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-light-surface/90 dark:bg-dark-surface-elevated/90 backdrop-blur-md border border-light-border dark:border-dark-border text-label-md">
+          <span class="material-symbols-outlined text-body-sm text-light-accent dark:text-dark-accent" aria-hidden="true">auto_fix_high</span>
+          <span id="shape-assist-label">AI Shape Assist: ON</span>
+          <span class="text-light-on-muted dark:text-dark-on-muted" aria-hidden="true">·</span>
+          <span class="text-light-on-muted dark:text-dark-on-muted">Click any element to move, resize, or recolor</span>
+        </div>
+
+        <svg id="focus-svg" viewBox="0 0 1100 540" class="w-full h-auto block select-none" role="img" aria-label="Interactive gradient descent whiteboard with editable tutor and student elements">
+          <defs>
+            <pattern id="focus-grid" width="44" height="44" patternUnits="userSpaceOnUse">
+              <path d="M 44 0 L 0 0 0 44" fill="none" stroke="currentColor" stroke-opacity="0.045" stroke-width="1"></path>
+            </pattern>
+          </defs>
+          <rect width="1100" height="540" fill="url(#focus-grid)" class="text-light-on-surface dark:text-dark-on-surface"></rect>
+
+          <!-- Axes -->
+          <g class="text-light-on-muted dark:text-dark-on-muted">
+            <line x1="110" y1="450" x2="990" y2="450" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+            <line x1="110" y1="60" x2="110" y2="450" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+            <text x="975" y="480" fill="currentColor" font-family="JetBrains Mono, monospace" font-size="15">θ</text>
+            <text x="54" y="76" fill="currentColor" font-family="JetBrains Mono, monospace" font-size="15">J(θ)</text>
+          </g>
+
+          <!-- Loss Curve (Tutor Element) -->
+          <g class="cursor-move text-light-primary dark:text-dark-primary" data-part="Loss Curve J(θ)">
+            <path d="M 180 86 Q 550 670 920 86" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"></path>
+            <text x="840" y="92" fill="currentColor" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="600">Loss Curve J(θ)</text>
+          </g>
+
+          <!-- Step Trajectory Trail -->
+          <g class="text-light-on-muted dark:text-dark-on-muted">
+            <circle cx="240" cy="184" r="6" fill="currentColor" fill-opacity="0.45"></circle>
+            <text x="220" y="176" text-anchor="end" fill="currentColor" font-family="JetBrains Mono, monospace" font-size="13">θ₀</text>
+            <path d="M 248 190 Q 280 218 310 250" fill="none" stroke="currentColor" stroke-width="1.75" stroke-dasharray="4 4"></path>
+          </g>
+
+          <!-- Global Minimum + Student AI-Snapped Circle -->
+          <g class="cursor-move" data-part="Global Minimum">
+            <circle cx="550" cy="378" r="7" fill="#34D399"></circle>
+            <line x1="550" y1="378" x2="550" y2="450" stroke="#34D399" stroke-width="1.5" stroke-dasharray="5 5"></line>
+            <text x="550" y="482" text-anchor="middle" fill="#34D399" font-family="Inter, sans-serif" font-size="14" font-weight="600">Global Minimum (∇J = 0)</text>
+            <!-- Student circle cleaned up by AI Shape Assist -->
+            <circle cx="550" cy="378" r="36" fill="none" stroke="#60A5FA" stroke-width="2.25" stroke-dasharray="5 3"></circle>
+            <rect x="594" y="346" width="138" height="22" rx="11" fill="#1E2532" stroke="#60A5FA" stroke-opacity="0.6"></rect>
+            <text x="663" y="361" text-anchor="middle" fill="#60A5FA" font-family="Inter, sans-serif" font-size="11" font-weight="600">Snapped to Circle</text>
+          </g>
+
+          <!-- Tangent Slope + Laser Pointer -->
+          <g class="cursor-move text-warning" data-part="Tangent Slope">
+            <line x1="210" y1="158" x2="435" y2="364" stroke="currentColor" stroke-width="3" stroke-dasharray="7 5"></line>
+            <text x="195" y="140" fill="currentColor" font-family="Inter, sans-serif" font-size="15" font-weight="600">Tangent Slope (∂J/∂θ &lt; 0)</text>
+            <circle cx="348" cy="284" r="18" fill="none" stroke="currentColor" stroke-width="2" stroke-opacity="0.45"></circle>
+            <circle cx="348" cy="284" r="6" fill="currentColor"></circle>
+          </g>
+
+          <!-- Selected Tutor Element: Update Vector with Move/Resize Handles -->
+          <g id="selected-tutor-el" class="cursor-move text-light-accent dark:text-dark-accent" data-part="Update Step −α∇J">
+            <!-- Selection Bounding Box + Resize Handles -->
+            <rect x="304" y="216" width="134" height="58" rx="6" fill="#60A5FA" fill-opacity="0.06" stroke="#60A5FA" stroke-width="1.5" stroke-dasharray="4 3"></rect>
+            <rect x="300" y="212" width="8" height="8" rx="2" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5"></rect>
+            <rect x="434" y="212" width="8" height="8" rx="2" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5"></rect>
+            <rect x="300" y="270" width="8" height="8" rx="2" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5"></rect>
+            <rect x="434" y="270" width="8" height="8" rx="2" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5"></rect>
+            <!-- Vector -->
+            <line id="selected-vec-line" x1="316" y1="256" x2="416" y2="256" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"></line>
+            <polygon id="selected-vec-head" points="426,256 412,249 412,263" fill="currentColor"></polygon>
+            <text id="selected-vec-text" x="372" y="238" text-anchor="middle" fill="currentColor" font-family="JetBrains Mono, monospace" font-size="14">−α∇J</text>
+          </g>
+
+          <!-- Current Ball -->
+          <g class="cursor-move text-light-primary dark:text-dark-primary" data-part="Current Parameter θₜ">
+            <circle cx="316" cy="256" r="11" fill="currentColor"></circle>
+            <text x="290" y="286" text-anchor="end" fill="currentColor" font-family="JetBrains Mono, monospace" font-size="14" font-weight="600">θ₁</text>
+          </g>
+
+          <!-- User Freehand / AI-Assisted Strokes Layer -->
+          <g id="user-drawings-layer"></g>
+        </svg>
+
+        <!-- Popover -->
+        <div id="focus-popover" class="hidden absolute top-14 right-6 w-72 rounded-2xl bg-light-surface dark:bg-dark-surface-elevated border border-light-border dark:border-dark-border p-4 flex flex-col gap-2.5 shadow-xl">
+          <div class="flex items-center justify-between">
+            <span id="focus-part-name" class="font-headline text-title-md">Tangent Slope</span>
+            <button id="close-focus-popover" type="button" aria-label="Close" class="w-6 h-6 rounded-lg inline-flex items-center justify-center"><span class="material-symbols-outlined text-body-md" aria-hidden="true">close</span></button>
+          </div>
+          <div class="flex gap-1.5">
+            <button type="button" class="px-2.5 py-1 rounded-full bg-light-surface-low dark:bg-dark-surface font-label text-label-md">Explain</button>
+            <button type="button" class="px-2.5 py-1 rounded-full bg-light-surface-low dark:bg-dark-surface font-label text-label-md">Why?</button>
+          </div>
+          <div class="flex gap-2">
+            <input type="text" dir="auto" placeholder="Ask about this part…" class="flex-1 rounded-lg bg-light-surface-low dark:bg-dark-surface border border-light-border dark:border-dark-border text-body-sm px-2.5 py-1.5">
+            <button type="button" class="px-3 py-1.5 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">Ask</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- BOTTOM MINIMALIST TOOLBAR + FLOATING VOICE PILL -->
+    <footer class="relative z-20 flex flex-col items-center gap-3">
+      <!-- Live Subtitle Caption -->
+      <p dir="auto" class="px-4 py-1.5 rounded-full bg-light-surface/85 dark:bg-dark-surface/80 backdrop-blur-md border border-light-border dark:border-dark-border text-body-sm text-light-on-muted dark:text-dark-on-muted">
+        <span class="font-semibold text-light-accent dark:text-dark-accent">Tutor:</span> Notice how the negative slope pushes θ₁ rightward toward the valley.
+      </p>
+
+      <div class="w-full flex flex-wrap items-center justify-between gap-3">
+        <!-- Spacer for symmetry on desktop -->
+        <div class="hidden xl:block w-56"></div>
+
+        <!-- Center Minimalist Toolbar -->
+        <div class="mx-auto inline-flex flex-wrap items-center gap-2 px-3 py-2 rounded-2xl bg-light-surface/90 dark:bg-dark-surface/85 backdrop-blur-xl border border-light-border dark:border-dark-border shadow-lg">
+          <div class="flex items-center gap-1 pr-2 border-r border-light-border dark:border-dark-border">
+            <button type="button" class="px-2.5 py-1 rounded-lg text-light-on-muted dark:text-dark-on-muted font-label text-label-md">1</button>
+            <button type="button" class="px-2.5 py-1 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">2. Gradient</button>
+            <button type="button" class="px-2.5 py-1 rounded-lg text-light-on-muted dark:text-dark-on-muted font-label text-label-md">3</button>
+            <button type="button" class="px-2.5 py-1 rounded-lg text-light-on-muted dark:text-dark-on-muted font-label text-label-md">4</button>
+          </div>
+          <button type="button" aria-label="Replay" class="w-8 h-8 rounded-lg hover:bg-light-surface-low dark:hover:bg-dark-surface-elevated inline-flex items-center justify-center"><span class="material-symbols-outlined text-body-md" aria-hidden="true">replay</span></button>
+          <button type="button" aria-label="Pause" class="w-8 h-8 rounded-lg hover:bg-light-surface-low dark:hover:bg-dark-surface-elevated inline-flex items-center justify-center"><span class="material-symbols-outlined text-body-md" aria-hidden="true">pause</span></button>
+          <button type="button" class="h-8 px-2 rounded-lg hover:bg-light-surface-low dark:hover:bg-dark-surface-elevated font-mono text-mono-sm">1×</button>
+          <button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-light-primary/15 dark:bg-dark-primary/20 text-light-primary dark:text-dark-primary font-label text-label-md">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">gesture</span>
+            <span>Circle to Ask</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-light-surface-low dark:bg-dark-surface-elevated font-label text-label-md">
+            <span class="material-symbols-outlined text-body-md text-warning" aria-hidden="true">pan_tool</span>
+            <span>Wait (Space)</span>
+          </button>
+        </div>
+
+        <!-- Floating Compact Voice Pill -->
+        <div class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-light-surface/90 dark:bg-dark-surface/85 backdrop-blur-xl border border-light-border dark:border-dark-border shadow-lg">
+          <div class="w-7 h-7 rounded-full bg-light-accent/20 dark:bg-dark-accent/20 border border-light-accent dark:border-dark-accent flex items-center justify-center">
+            <span class="material-symbols-outlined text-body-md text-light-accent dark:text-dark-accent" aria-hidden="true">graphic_eq</span>
+          </div>
+          <div class="text-label-md">
+            <span class="font-semibold">Charon</span>
+            <span class="text-light-on-muted dark:text-dark-on-muted"> · Speaking</span>
+          </div>
+          <button type="button" aria-label="Open dialogue" class="px-2.5 py-1 rounded-lg bg-light-surface-low dark:bg-dark-surface-elevated font-label text-label-md">Chat</button>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const htmlEl = document.documentElement;
+      const themeIcon = document.getElementById('theme-icon');
+      document.getElementById('theme-toggle-btn').addEventListener('click', function () {
+        const isDark = htmlEl.classList.toggle('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+      const focusCanvas = document.querySelector('main > div');
+      document.querySelectorAll('[data-focus-style]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const style = btn.getAttribute('data-focus-style');
+          document.querySelectorAll('[data-focus-style]').forEach(function (b) {
+            b.className = b === btn
+              ? 'px-2.5 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md'
+              : 'px-2.5 py-1 rounded-md text-light-on-muted dark:text-dark-on-muted font-label text-label-md';
+          });
+          if (!focusCanvas) return;
+          if (style === 'chalkboard') {
+            focusCanvas.style.backgroundColor = '#132E21';
+            focusCanvas.style.borderColor = '#2B5B42';
+          } else {
+            focusCanvas.style.backgroundColor = '';
+            focusCanvas.style.borderColor = '';
+          }
+        });
+      });
+      const lr = document.getElementById('focus-lr');
+      const lrVal = document.getElementById('focus-lr-val');
+      lr.addEventListener('input', function () { lrVal.textContent = Number(lr.value).toFixed(2); });
+
+      const popover = document.getElementById('focus-popover');
+      const partName = document.getElementById('focus-part-name');
+      document.querySelectorAll('[data-part]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          partName.textContent = el.getAttribute('data-part');
+          popover.classList.remove('hidden');
+        });
+      });
+      document.getElementById('close-focus-popover').addEventListener('click', function () {
+        popover.classList.add('hidden');
+      });
+
+      // Interactive Board Tools: Select / Pen / Eraser / Colorize / AI Shape Assist
+      let activeTool = 'select';
+      let activeColor = '#60A5FA';
+      let shapeAssistOn = true;
+      const svgEl = document.getElementById('focus-svg');
+      const userLayer = document.getElementById('user-drawings-layer');
+      const selectedEl = document.getElementById('selected-tutor-el');
+
+      document.querySelectorAll('.tool-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeTool = btn.getAttribute('data-tool');
+          document.querySelectorAll('.tool-btn').forEach(function (b) {
+            const active = b === btn;
+            b.setAttribute('aria-pressed', String(active));
+            b.className = active
+              ? 'tool-btn w-9 h-9 rounded-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center'
+              : 'tool-btn w-9 h-9 rounded-xl text-light-on-muted dark:text-dark-on-muted hover:bg-light-surface-low dark:hover:bg-dark-surface inline-flex items-center justify-center';
+          });
+          svgEl.style.cursor = activeTool === 'pen' ? 'crosshair' : activeTool === 'eraser' ? 'not-allowed' : 'default';
+        });
+      });
+
+      document.querySelectorAll('.swatch-btn').forEach(function (sw) {
+        sw.addEventListener('click', function () {
+          activeColor = sw.getAttribute('data-color');
+          document.querySelectorAll('.swatch-btn').forEach(function (s) {
+            s.classList.remove('ring-2', 'ring-offset-2', 'ring-light-on-surface', 'dark:ring-dark-on-surface');
+          });
+          sw.classList.add('ring-2', 'ring-offset-2', 'ring-light-on-surface', 'dark:ring-dark-on-surface');
+          if (selectedEl) {
+            selectedEl.style.color = activeColor;
+          }
+        });
+      });
+
+      const assistBtn = document.getElementById('shape-assist-btn');
+      const assistLabel = document.getElementById('shape-assist-label');
+      assistBtn.addEventListener('click', function () {
+        shapeAssistOn = !shapeAssistOn;
+        assistBtn.setAttribute('aria-pressed', String(shapeAssistOn));
+        assistLabel.textContent = shapeAssistOn ? 'AI Shape Assist: ON' : 'AI Shape Assist: OFF';
+        assistBtn.classList.toggle('opacity-50', !shapeAssistOn);
+      });
+
+      let pts = [];
+      let currentPath = null;
+      svgEl.addEventListener('pointerdown', function (e) {
+        if (activeTool !== 'pen') return;
+        const r = svgEl.getBoundingClientRect();
+        const x = ((e.clientX - r.left) / r.width) * 1100;
+        const y = ((e.clientY - r.top) / r.height) * 540;
+        pts = [{ x: x, y: y }];
+        currentPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        currentPath.setAttribute('fill', 'none');
+        currentPath.setAttribute('stroke', activeColor);
+        currentPath.setAttribute('stroke-width', '3');
+        currentPath.setAttribute('stroke-linecap', 'round');
+        currentPath.setAttribute('d', 'M ' + x.toFixed(1) + ' ' + y.toFixed(1));
+        userLayer.appendChild(currentPath);
+      });
+      svgEl.addEventListener('pointermove', function (e) {
+        if (!currentPath) return;
+        const r = svgEl.getBoundingClientRect();
+        const x = ((e.clientX - r.left) / r.width) * 1100;
+        const y = ((e.clientY - r.top) / r.height) * 540;
+        pts.push({ x: x, y: y });
+        currentPath.setAttribute('d', currentPath.getAttribute('d') + ' L ' + x.toFixed(1) + ' ' + y.toFixed(1));
+      });
+      svgEl.addEventListener('pointerup', function () {
+        if (!currentPath) return;
+        if (shapeAssistOn && pts.length > 10) {
+          const first = pts[0], last = pts[pts.length - 1];
+          const dist = Math.hypot(last.x - first.x, last.y - first.y);
+          const xs = pts.map(function (p) { return p.x; }), ys = pts.map(function (p) { return p.y; });
+          const cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
+          const cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
+          const rx = (Math.max.apply(null, xs) - Math.min.apply(null, xs)) / 2;
+          const ry = (Math.max.apply(null, ys) - Math.min.apply(null, ys)) / 2;
+          if (dist < Math.max(rx, ry) * 1.1 && rx > 12 && ry > 12) {
+            currentPath.remove();
+            const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            c.setAttribute('cx', cx.toFixed(1));
+            c.setAttribute('cy', cy.toFixed(1));
+            c.setAttribute('r', ((rx + ry) / 2).toFixed(1));
+            c.setAttribute('fill', 'none');
+            c.setAttribute('stroke', activeColor);
+            c.setAttribute('stroke-width', '3');
+            userLayer.appendChild(c);
+          }
+        }
+        currentPath = null;
+        pts = [];
+      });
+    })();
+  </script>
+
+
+</body></html>

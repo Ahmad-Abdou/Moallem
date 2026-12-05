@@ -1,0 +1,410 @@
+{
+  "title": "Rocket Launch — Thrust vs Gravity",
+  "subtitle": "Forces, 3-2-1 Ignition, Curved Lift-Off & Exhaust",
+  "durationMs": 9600,
+  "defineSymbol": [
+    {
+      "id": "rocket_fins",
+      "elements": [
+        {
+          "id": "fin-left",
+          "type": "polygon",
+          "start": 0,
+          "duration": 350,
+          "points": [[-13, 12], [-26, 30], [-13, 28]],
+          "stroke": "rose",
+          "strokeWidth": 2.4,
+          "fill": "rose",
+          "fillOpacity": 0.35
+        },
+        {
+          "id": "fin-right",
+          "type": "polygon",
+          "start": 0,
+          "duration": 350,
+          "points": [[13, 12], [26, 30], [13, 28]],
+          "stroke": "rose",
+          "strokeWidth": 2.4,
+          "fill": "rose",
+          "fillOpacity": 0.35
+        }
+      ]
+    },
+    {
+      "id": "rocket_window",
+      "elements": [
+        {
+          "id": "window-glass",
+          "type": "circle",
+          "start": 0,
+          "duration": 300,
+          "cx": 0,
+          "cy": -4,
+          "r": 7,
+          "stroke": "sky",
+          "strokeWidth": 2.4,
+          "fill": "sky",
+          "fillOpacity": 0.38
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "launchpad-ground",
+      "label": "Launchpad Ground",
+      "type": "line",
+      "start": 80,
+      "duration": 550,
+      "x1": 95,
+      "y1": 430,
+      "x2": 325,
+      "y2": 430,
+      "stroke": "slate",
+      "strokeWidth": 3.5
+    },
+    {
+      "id": "gantry-tower",
+      "label": "Launch Tower",
+      "type": "path",
+      "start": 250,
+      "duration": 650,
+      "d": "M 135 430 L 135 305 L 155 305 L 155 430 M 155 335 L 175 335",
+      "stroke": "slate",
+      "strokeWidth": 2.4,
+      "sparkle": true
+    },
+    {
+      "id": "launch-trajectory",
+      "label": "Planned Curved Trajectory",
+      "type": "path",
+      "start": 450,
+      "duration": 950,
+      "d": "M 190 385 Q 275 155 775 95",
+      "stroke": "sky",
+      "strokeWidth": 2,
+      "strokeDasharray": "7 7",
+      "opacity": 0.45,
+      "sparkle": true
+    },
+    {
+      "id": "rocket-group",
+      "label": "Rocket Vehicle (drag me!)",
+      "type": "group",
+      "start": 500,
+      "duration": 700,
+      "x": 190,
+      "y": 385,
+      "draggable": true,
+      "effects": [
+        {
+          "type": "shake",
+          "start": 3050,
+          "duration": 800,
+          "amplitude": 3.2,
+          "frequency": 34
+        }
+      ],
+      "motions": [
+        {
+          "type": "follow_path",
+          "pathId": "launch-trajectory",
+          "start": 3850,
+          "duration": 4900,
+          "easing": "easeIn",
+          "autoRotate": true,
+          "rotateOffsetDeg": 90,
+          "scaleTo": 0.56,
+          "trail": true,
+          "trailColor": "#FDBA74",
+          "trailDash": "10 6"
+        }
+      ],
+      "children": [
+        {
+          "id": "rocket-nose",
+          "label": "Nose Cone",
+          "type": "polygon",
+          "start": 520,
+          "duration": 450,
+          "points": [[0, -44], [-13, -18], [13, -18]],
+          "stroke": "amber",
+          "strokeWidth": 2.5,
+          "fill": "amber",
+          "fillOpacity": 0.34
+        },
+        {
+          "id": "rocket-body",
+          "label": "Rocket Fuselage",
+          "type": "rect",
+          "start": 620,
+          "duration": 520,
+          "x": -13,
+          "y": -18,
+          "width": 26,
+          "height": 46,
+          "rx": 3,
+          "stroke": "white",
+          "strokeWidth": 2.6,
+          "fill": "white",
+          "fillOpacity": 0.2
+        },
+        {
+          "id": "rocket-porthole",
+          "label": "Crew Porthole",
+          "type": "use",
+          "symbolId": "rocket_window",
+          "start": 880,
+          "duration": 300,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "rocket-fins-use",
+          "label": "Stabilizer Fins",
+          "type": "use",
+          "symbolId": "rocket_fins",
+          "start": 940,
+          "duration": 350,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "rocket-nozzle",
+          "label": "Engine Nozzle",
+          "type": "polygon",
+          "start": 1000,
+          "duration": 300,
+          "points": [[-8, 28], [8, 28], [11, 35], [-11, 35]],
+          "stroke": "slate",
+          "strokeWidth": 2.2,
+          "fill": "slate",
+          "fillOpacity": 0.4
+        },
+        {
+          "id": "rocket-flame-core",
+          "label": "Engine Flame",
+          "type": "polygon",
+          "start": 3300,
+          "duration": 220,
+          "points": [[-9, 36], [9, 36], [0, 68]],
+          "stroke": "yellow",
+          "strokeWidth": 2,
+          "fill": "orange",
+          "fillOpacity": 0.85,
+          "effects": [
+            {
+              "type": "flicker",
+              "start": 3350,
+              "duration": 5800,
+              "minOpacity": 0.65,
+              "maxOpacity": 1,
+              "frequency": 22
+            }
+          ]
+        },
+        {
+          "id": "rocket-flame-emitter",
+          "label": "Rocket Exhaust",
+          "type": "emitter",
+          "start": 3400,
+          "duration": 5600,
+          "x": 0,
+          "y": 38,
+          "preset": "flame",
+          "angleDeg": 90,
+          "spreadDeg": 34,
+          "speed": 115,
+          "rate": 32,
+          "maxParticles": 32,
+          "lifetimeMs": 460,
+          "size": 8,
+          "color": "amber",
+          "colorEnd": "red"
+        }
+      ]
+    },
+    {
+      "id": "arrow-thrust",
+      "label": "Upward Thrust Force",
+      "type": "arrow",
+      "start": 1150,
+      "duration": 650,
+      "x1": 108,
+      "y1": 395,
+      "x2": 108,
+      "y2": 280,
+      "stroke": "emerald",
+      "strokeWidth": 3.4,
+      "sparkle": true
+    },
+    {
+      "id": "label-thrust",
+      "label": "Thrust Label",
+      "type": "text",
+      "start": 1350,
+      "duration": 500,
+      "x": 96,
+      "y": 265,
+      "text": "Thrust (T)",
+      "fontSize": 22,
+      "anchor": "middle",
+      "fill": "emerald"
+    },
+    {
+      "id": "arrow-gravity",
+      "label": "Downward Gravity Force",
+      "type": "arrow",
+      "start": 1450,
+      "duration": 650,
+      "x1": 272,
+      "y1": 320,
+      "x2": 272,
+      "y2": 405,
+      "stroke": "rose",
+      "strokeWidth": 3.4,
+      "sparkle": true
+    },
+    {
+      "id": "label-gravity",
+      "label": "Gravity Label",
+      "type": "text",
+      "start": 1650,
+      "duration": 500,
+      "x": 274,
+      "y": 304,
+      "text": "Gravity (mg)",
+      "fontSize": 22,
+      "anchor": "middle",
+      "fill": "rose"
+    },
+    {
+      "id": "net-force-eq",
+      "label": "Newton's Second Law",
+      "type": "equation",
+      "start": 1500,
+      "duration": 850,
+      "x": 540,
+      "y": 42,
+      "width": 250,
+      "height": 50,
+      "latex": "F_{net} = T - mg > 0",
+      "fontSize": 22,
+      "fill": "yellow",
+      "sparkle": true
+    },
+    {
+      "id": "countdown-3",
+      "label": "Countdown 3",
+      "type": "text",
+      "start": 2000,
+      "duration": 220,
+      "x": 480,
+      "y": 245,
+      "text": "3...",
+      "fontSize": 64,
+      "anchor": "middle",
+      "fill": "yellow",
+      "effects": [
+        { "type": "pop", "start": 2000, "duration": 260 },
+        { "type": "fade", "start": 2380, "duration": 180, "from": 1, "to": 0 }
+      ]
+    },
+    {
+      "id": "countdown-2",
+      "label": "Countdown 2",
+      "type": "text",
+      "start": 2600,
+      "duration": 220,
+      "x": 480,
+      "y": 245,
+      "text": "2...",
+      "fontSize": 64,
+      "anchor": "middle",
+      "fill": "amber",
+      "effects": [
+        { "type": "pop", "start": 2600, "duration": 260 },
+        { "type": "fade", "start": 2980, "duration": 180, "from": 1, "to": 0 }
+      ]
+    },
+    {
+      "id": "countdown-1",
+      "label": "Countdown 1",
+      "type": "text",
+      "start": 3200,
+      "duration": 220,
+      "x": 480,
+      "y": 245,
+      "text": "1...",
+      "fontSize": 64,
+      "anchor": "middle",
+      "fill": "coral",
+      "effects": [
+        { "type": "pop", "start": 3200, "duration": 260 },
+        { "type": "fade", "start": 3600, "duration": 180, "from": 1, "to": 0 }
+      ]
+    },
+    {
+      "id": "countdown-liftoff",
+      "label": "Lift-off Callout",
+      "type": "text",
+      "start": 3820,
+      "duration": 360,
+      "x": 480,
+      "y": 245,
+      "text": "LIFT-OFF!",
+      "fontSize": 48,
+      "anchor": "middle",
+      "fill": "emerald",
+      "effects": [
+        { "type": "pop", "start": 3820, "duration": 320 },
+        { "type": "fade", "start": 4900, "duration": 450, "from": 1, "to": 0 }
+      ]
+    },
+    {
+      "id": "launchpad-smoke",
+      "label": "Exhaust Smoke Clouds",
+      "type": "emitter",
+      "start": 3350,
+      "duration": 2300,
+      "x": 190,
+      "y": 425,
+      "preset": "smoke",
+      "angleDeg": -90,
+      "spreadDeg": 130,
+      "speed": 58,
+      "gravity": -16,
+      "rate": 16,
+      "maxParticles": 28,
+      "lifetimeMs": 1450,
+      "size": 15,
+      "color": "slate"
+    }
+  ],
+  "captions": [
+    {
+      "id": "cap-setup",
+      "start": 0,
+      "duration": 1850,
+      "text": "Step 1: Sketch the rocket, launchpad, and upward Thrust vs downward Gravity."
+    },
+    {
+      "id": "cap-countdown",
+      "start": 1850,
+      "duration": 1950,
+      "text": "Step 2: 3... 2... 1... Engines ignite with smoke and pad vibration."
+    },
+    {
+      "id": "cap-ascent",
+      "start": 3800,
+      "duration": 3600,
+      "text": "Step 3: Since Thrust > mg, net upward force accelerates along the curved arc!"
+    },
+    {
+      "id": "cap-orbit",
+      "start": 7400,
+      "duration": 2100,
+      "text": "Notice the rocket pitches along its trajectory as fuel burns and trail stretches behind."
+    }
+  ]
+}
