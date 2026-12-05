@@ -10,7 +10,7 @@ export const LIVE_TUTOR_TOOLS: FunctionDeclaration[] = [
   {
     name: 'create_visual_board',
     description:
-      'Start a brand-new animated whiteboard (appended below earlier drawings). It is drawn and checked off-screen first (often 10–30 s), then you explain it part by part as each part appears ([Board walkthrough] prompts). Call it FIRST, before explaining the topic. After calling it say only ONE short sentence that you are drawing it (e.g. "Let me draw this for you, one moment."), then stop and wait: never explain the topic before the drawing is on screen. ONLY call this for a genuinely new topic or when the student asks for a new drawing — NEVER for a follow-up about the current drawing (use set_simulation_param, set_board_step, or add_to_current_board instead).',
+      'Start a brand-new animated whiteboard (appended below earlier drawings). It is drawn and checked off-screen first (often 10–30 s), then you explain it part by part as each part appears ([Board walkthrough] prompts). Call it FIRST, before explaining the topic. Never leave the wait silent: say in a few words that you are drawing it, then set the scene for about 15–20 seconds (the problem this solves or why it matters, where the student meets it in real life). Never explain HOW it works before the drawing is on screen: no steps, formulas or examples — those come part by part with the drawing. ONLY call this for a genuinely new topic or when the student asks for a new drawing — NEVER for a follow-up about the current drawing (use set_simulation_param, set_board_step, or add_to_current_board instead).',
     behavior: Behavior.NON_BLOCKING,
     parameters: {
       type: Type.OBJECT,

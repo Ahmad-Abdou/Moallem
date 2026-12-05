@@ -133,10 +133,22 @@ const SHORT_QUESTION_PACING =
 /** Spoken characters before a board tool call that count as an introduction. */
 const INTRO_SPOKEN_MIN_CHARS = 60;
 /** While a voice board is being made, the first spoken bridge comes after this much quiet … */
-const PREP_FIRST_BRIDGE_MS = 9000;
-/** … the next ones after this much more quiet, at most PREP_MAX_BRIDGES in all. */
-const PREP_NEXT_BRIDGE_MS = 12000;
-const PREP_MAX_BRIDGES = 2;
+const PREP_FIRST_BRIDGE_MS = 3500;
+/** … the next ones after this much more quiet, at most PREP_BRIDGE_ASKS.length in all. */
+const PREP_NEXT_BRIDGE_MS = 4500;
+/**
+ * What the tutor adds each time it goes quiet while the board is still being
+ * made: more context, never the explanation (that comes with the drawing).
+ */
+const PREP_BRIDGE_ASKS: Array<(topic: string) => string> = [
+  (topic) =>
+    `Add ONE more useful piece of context in 2 natural sentences: another real-life place where "${topic}" shows up, or why people needed it in the first place.`,
+  // Not "what the drawing will show": the tutor cannot see the board yet and
+  // would guess wrong.
+  (topic) =>
+    `In 1–2 sentences, link "${topic}" to something the student already knows or uses every day.`,
+  () => 'Say ONE short sentence that the drawing is almost ready.',
+];
 /** A pause in the tutor's voice this long (the student quiet meanwhile) is logged. */
 const SILENT_GAP_LOG_MS = 3000;
 
@@ -774,12 +786,14 @@ export class SyncOrchestrator {
       sendTutorPrompt: (text) => this.liveSession.sendUserText(text),
       buildPrompt: (step, index, total) => this.buildWalkthroughPrompt(step, index, total),
       revealStep: (step) => this.revealWalkthroughStep(step),
-      // Not generating and the student is quiet. The intro's audio may still be
-      // playing: part 1 then queues right behind it with no gap.
+      // Not generating, not about to answer a prompt (the context it was asked
+      // for while the board was drawn), and the student is quiet. The intro's
+      // audio may still be playing: part 1 then queues right behind it.
       isTutorIdle: () =>
         this.snapshot.liveStatus === 'connected' &&
         !this.snapshot.studentSpeaking &&
-        !this.liveSession.isTurnActive(),
+        (!this.liveSession.isTurnActive() || this.liveSession.isTurnStalled()) &&
+        !this.liveSession.isAwaitingResponse(),
       isAudioPlaying: () => this.liveSession.isAudioPlaying(),
       onStarted: (sceneIds) => {
         this.voiceSyncConductor.unlockScene();
@@ -3512,11 +3526,12 @@ export class SyncOrchestrator {
   }
 
   /**
-   * A voice board takes a while (drawing, then the check). The tutor only says
-   * it is drawing — the explanation waits for the drawing. If the wait gets
-   * long, it says one short reassuring sentence (at most twice). Never the
-   * topic, never a question (the student's answer would cut the walkthrough
-   * short); the board itself shows the progress.
+   * A voice board takes a while (drawing, then the check). The tutor fills it
+   * with context (why the topic matters, where it shows up); the explanation
+   * waits for the drawing. Each time it goes quiet and the board is still not
+   * ready, it is asked for one more piece of context (PREP_BRIDGE_ASKS), so
+   * the student is never left in silence. Never a question: the student's
+   * answer would cut into the walkthrough.
    */
   private startPrepBridge(sceneId: string, topic: string) {
     this.stopPrepBridge();
@@ -3530,16 +3545,18 @@ export class SyncOrchestrator {
         prep.stage === 'ready' ||
         this.walkthrough.isActive() ||
         this.snapshot.liveStatus !== 'connected' ||
-        bridges >= PREP_MAX_BRIDGES
+        bridges >= PREP_BRIDGE_ASKS.length
       ) {
         this.stopPrepBridge();
         return;
       }
       const now = Date.now();
+      // A turn that stopped mid-sentence and never finished counts as quiet.
+      const stalled = this.liveSession.isTurnStalled();
       if (
         this.snapshot.studentSpeaking ||
-        this.snapshot.teacherSpeaking ||
-        this.liveSession.isTurnActive() ||
+        (this.snapshot.teacherSpeaking && !stalled) ||
+        (this.liveSession.isTurnActive() && !stalled) ||
         this.liveSession.isAudioPlaying() ||
         this.lastStudentSpeechAt > quietSince
       ) {
@@ -3554,14 +3571,11 @@ export class SyncOrchestrator {
       bridges += 1;
       quietSince = now;
       const langGuard = this.getLanguageGuardNote();
-      // Only reassurance: the explanation itself waits for the drawing.
-      const ask =
-        bridges === 1
-          ? `[The drawing is still being made and checked. Say ONE short, warm sentence that you are still drawing it and want it to be exactly right (for example: "Still drawing, I want it to be just right."). Nothing about "${topic}" itself.`
-          : `[Say ONE short sentence that the drawing is almost ready. Nothing about the topic itself.`;
+      // More context while the student waits; the explanation waits for the drawing.
+      const ask = PREP_BRIDGE_ASKS[bridges - 1](topic);
       this.pushLog('voice', 'Talking while the board is drawn', `bridge ${bridges}, ${Math.round((now - prep.startedAt) / 1000)}s in (${prep.stage})`);
       this.liveSession.sendUserText(
-        `${ask} Do not explain anything yet, do not greet, and do not ask a question. ${langGuard}]`,
+        `[The drawing is still being made and checked. ${ask} Continue naturally from what you just said and do not repeat it. Do not explain how it works yet (no steps, formulas or examples), do not greet, and do not ask a question. ${langGuard}]`,
       );
     }, 400);
   }
@@ -3790,10 +3804,13 @@ export class SyncOrchestrator {
   }
 
   /**
-   * Reply to create_visual_board / animate_visual. The board takes a few seconds to
-   * generate; that gap is filled with a short spoken introduction. If the tutor
-   * already introduced the topic before calling the tool, the reply is SILENT (no
-   * second turn); otherwise WHEN_IDLE makes it speak the intro now.
+   * Reply to create_visual_board / animate_visual. The board takes 10–30 s to
+   * draw and check. That wait is filled with CONTEXT (the problem the topic
+   * solves, where it shows up), never with the explanation itself, which
+   * comes part by part with the drawing. If the tutor already spoke before
+   * calling the tool, it is asked to finish its sentence and keep to context.
+   * Always WHEN_IDLE: more context is welcome during the wait, and a SILENT
+   * reply to a call made mid-sentence sometimes left the turn hanging.
    */
   private preparingBoardResponse(
     topic: string,
@@ -3803,16 +3820,14 @@ export class SyncOrchestrator {
     const introAlreadySpoken = this.liveSession.getTranscriptLength() > INTRO_SPOKEN_MIN_CHARS;
     const walkthroughNote =
       'The board is being drawn and checked off-screen (often 10–30 s; the student sees its progress). It is then revealed part by part: you will receive [Board walkthrough] prompts, one per part, and each part is drawn exactly as you explain it.';
-    // The explanation belongs WITH the drawing: before it, only say it is coming.
+    const notYet = `Do NOT explain how "${topic}" works yet: no steps, no formulas, no worked example, none of the beats you passed — that is what you teach part by part with the drawing. Ask no question (the answer would cut into the drawing).`;
     const instruction = introAlreadySpoken
-      ? `${walkthroughNote} Stop explaining now: the rest of the explanation comes with the drawing. ${langGuard}`
-      : `${walkthroughNote} Say only ONE short, warm sentence now that you are drawing it for the student (for example: "Let me draw this for you, one moment."), then stop. Do NOT explain "${topic}" yet, give no example and ask no question: the explanation comes with the drawing. ${langGuard}`;
-    if (!introAlreadySpoken) this.pushLog('voice', 'Asking tutor to say it is drawing', 'no explanation before the drawing');
+      ? `${walkthroughNote} You already started talking: finish your sentence naturally, then keep setting the scene for about 10–15 seconds more (why it matters, where the student meets it in real life), without repeating what you said. ${notYet} ${langGuard}`
+      : `${walkthroughNote} Do not leave the student in silence while it is drawn: say in a few words that you are drawing it, then SET THE SCENE for about 15–20 seconds (3–4 natural sentences) — the problem "${topic}" solves or why it matters to the student, and where they meet it in real life. ${notYet} ${langGuard}`;
+    if (!introAlreadySpoken) this.pushLog('voice', 'Asking tutor for context while drawing', 'why it matters, not how it works');
     return {
       response: { ok: true, status: 'preparing_board', topic, mode, instruction },
-      scheduling: introAlreadySpoken
-        ? FunctionResponseScheduling.SILENT
-        : FunctionResponseScheduling.WHEN_IDLE,
+      scheduling: FunctionResponseScheduling.WHEN_IDLE,
     };
   }
 
@@ -3837,7 +3852,7 @@ export class SyncOrchestrator {
       'Explain ONLY this part: do not jump ahead to later parts.',
       'Start speaking IMMEDIATELY with your first sentence — do not open with a tool call (the board already shows and highlights this part).',
       isFirst
-        ? 'The drawing is starting now: continue from your introduction (do not greet or restart). If you have not yet said what the whole topic is, open with one sentence on that.'
+        ? 'The drawing is starting now: continue from what you said while it was being drawn (do not greet, restart, or repeat that context). If you have not yet said what the whole topic is, open with one sentence on that.'
         : 'Flow on naturally from what you just said, linking this part to the previous one in a few words ("so now that we have…"), without repeating it.',
       'Do not call set_board_step — the board advances by itself.',
       isLast

@@ -189,6 +189,20 @@ export class LiveSession {
     return this.turnActive;
   }
 
+  /**
+   * The tutor's turn is open but nothing has come for `ms` and no audio is
+   * playing: a turn that will not finish by itself (seen after a board tool
+   * call made mid-sentence). Treat it as quiet: the next prompt may go out.
+   */
+  isTurnStalled(ms = 5000): boolean {
+    return this.turnActive && !this.player.isPlaying && Date.now() - this.lastTeacherOutputAt > ms;
+  }
+
+  /** A prompt, a tool reply or the student's words were sent and the tutor's reply has not finished. */
+  isAwaitingResponse(): boolean {
+    return Date.now() < this.awaitingTeacherResponseUntil;
+  }
+
   getLastTeacherOutputAt(): number {
     return this.lastTeacherOutputAt;
   }
