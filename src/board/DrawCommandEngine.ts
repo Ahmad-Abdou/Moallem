@@ -19,6 +19,7 @@ import type {
 } from '../shared/types';
 import { compileMathExpression } from './DiagramPrimitives';
 import { matrixGeometry, matrixNameText, type MatrixCmd } from './matrixGeometry';
+import { computeOrbitFrame } from './orbitMotion';
 
 export interface DrawHitBox {
   id: string;
@@ -229,6 +230,9 @@ interface MotionOverride {
   dy: number;
   dAngle: number;
   glowBoost: number;
+  /** A callout's pointer tip follows a moving body. */
+  pdx?: number;
+  pdy?: number;
 }
 
 type ArrayCmd = Extract<BoardDrawCommand, { op: 'array' }>;
@@ -2791,6 +2795,15 @@ export function renderWhiteboardFrame(
     { low: number; mid: number; high: number; eliminated?: number[] }
   >();
 
+  // Orbits follow Kepler's laws around their centre (see orbitMotion.ts).
+  const orbitFrame = isRunning
+    ? computeOrbitFrame(
+        scene,
+        (c) => applyTutorEdit(applyLabelLayout(c, labelLayout), tutorEdits[c.id]),
+        timeSec,
+      )
+    : null;
+
   if (isRunning) {
     for (const cmd of scene.runCommands) {
       if (cmd.op !== 'motion') continue;
@@ -2816,13 +2829,33 @@ export function renderWhiteboardFrame(
           prev.dy += Math.sin(timeSec * spd * 2) * amp;
         } else if (cmd.kind === 'rotate') {
           prev.dAngle += timeSec * spd;
+        } else if (cmd.kind === 'orbit' && orbitFrame?.offsets.has(cmd.targetId)) {
+          // Placed below, on its real orbit.
         } else if (cmd.kind === 'orbit') {
+          // Nothing to circle around: a small loop in place.
           const rad = cmd.radius ?? 26;
           prev.dx += Math.cos(timeSec * spd) * rad;
           prev.dy += Math.sin(timeSec * spd) * rad;
         }
         motionOverrides.set(cmd.targetId, prev);
       }
+    }
+  }
+  if (orbitFrame) {
+    const overrideOf = (id: string) => {
+      const prev = motionOverrides.get(id) ?? { dx: 0, dy: 0, dAngle: 0, glowBoost: 0 };
+      motionOverrides.set(id, prev);
+      return prev;
+    };
+    for (const [id, off] of orbitFrame.offsets) {
+      const mo = overrideOf(id);
+      mo.dx += off.dx;
+      mo.dy += off.dy;
+    }
+    for (const [id, off] of orbitFrame.pointerOffsets) {
+      const mo = overrideOf(id);
+      mo.pdx = off.dx;
+      mo.pdy = off.dy;
     }
   }
 
@@ -2853,6 +2886,20 @@ export function renderWhiteboardFrame(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(scene.title || 'Sketching live…', cx, cy + 24);
+    ctx.restore();
+  }
+
+  // Orbit paths the board did not draw (elliptical orbits, missing rings),
+  // under everything else.
+  for (const track of orbitFrame?.tracks ?? []) {
+    ctx.save();
+    ctx.strokeStyle = track.color ? getColor(track.color as DrawColor).stroke : 'rgba(148, 163, 184, 0.55)';
+    ctx.globalAlpha = track.color ? 0.45 : 1;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.ellipse(track.cx, track.cy, track.a, track.b, track.rotation, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -3000,8 +3047,15 @@ export function renderWhiteboardFrame(
       } else if (cmd.op === 'callout') {
         const mo = motionOverrides.get(cmd.id);
         const effCall =
-          mo && (mo.dx !== 0 || mo.dy !== 0)
-            ? { ...cmd, x: cmd.x + mo.dx, y: cmd.y + mo.dy }
+          mo && (mo.dx !== 0 || mo.dy !== 0 || mo.pdx || mo.pdy)
+            ? {
+                ...cmd,
+                x: cmd.x + mo.dx,
+                y: cmd.y + mo.dy,
+                ...(typeof cmd.targetX === 'number' && typeof cmd.targetY === 'number'
+                  ? { targetX: cmd.targetX + (mo.pdx ?? 0), targetY: cmd.targetY + (mo.pdy ?? 0) }
+                  : {}),
+              }
             : cmd;
         tip = renderCallout(ctx, effCall, cmdProg, hitBoxes);
       } else if (cmd.op === 'annotate') {

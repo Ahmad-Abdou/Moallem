@@ -626,7 +626,9 @@ export function normalizeDrawCommand(
         ...(typeof obj.startX === 'number' && Number.isFinite(obj.startX)
           ? { startX: obj.startX }
           : {}),
-        ...(typeof obj.paramKey === 'string' && obj.paramKey.trim()
+        // An orbit's pace comes from Kepler's law (and the board's own speed
+        // button): a "speed" slider bound to it would do nothing.
+        ...(typeof obj.paramKey === 'string' && obj.paramKey.trim() && kind !== 'orbit'
           ? { paramKey: obj.paramKey.trim() }
           : {}),
         ...(typeof obj.gateParam === 'string' && obj.gateParam.trim()
@@ -648,8 +650,18 @@ export function normalizeDrawCommand(
           ? { cy: clamp(obj.cy, 0, height) }
           : {}),
         ...(typeof obj.radius === 'number' && Number.isFinite(obj.radius)
-          ? { radius: clamp(obj.radius, 4, 240) }
+          ? { radius: clamp(obj.radius, 4, 420) }
           : {}),
+        ...(typeof obj.centerId === 'string' && obj.centerId.trim()
+          ? { centerId: obj.centerId.trim() }
+          : {}),
+        ...(typeof obj.period === 'number' && Number.isFinite(obj.period) && obj.period > 0
+          ? { period: obj.period }
+          : {}),
+        ...(typeof obj.eccentricity === 'number' && Number.isFinite(obj.eccentricity)
+          ? { eccentricity: clamp(obj.eccentricity, 0, 0.9) }
+          : {}),
+        ...(obj.clockwise === true ? { clockwise: true } : {}),
         ...(pointerFrames && pointerFrames.length > 0 ? { pointerFrames } : {}),
         color: coerceDrawColor(obj.color, 'amber'),
         ...(drawMs ? { drawMs } : {}),

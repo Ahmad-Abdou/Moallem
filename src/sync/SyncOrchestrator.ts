@@ -58,6 +58,7 @@ import {
   type WhiteboardLayer,
   type WhiteboardVisualScene,
   type BoardAttention,
+  type BoardPrep,
   type BoardAttentionItem,
   type ExampleCard,
   type ExampleExtractRequest,
@@ -128,6 +129,13 @@ const SHORT_QUESTION_PACING =
 
 /** Spoken characters before a board tool call that count as an introduction. */
 const INTRO_SPOKEN_MIN_CHARS = 60;
+/** While a voice board is being made, the first spoken bridge comes after this much quiet … */
+const PREP_FIRST_BRIDGE_MS = 2500;
+/** … the next ones after this much more quiet, at most PREP_MAX_BRIDGES in all. */
+const PREP_NEXT_BRIDGE_MS = 7000;
+const PREP_MAX_BRIDGES = 3;
+/** A pause in the tutor's voice this long (the student quiet meanwhile) is logged. */
+const SILENT_GAP_LOG_MS = 3000;
 
 const SPEECH_SYNCED_TOOLS = new Set([
   'spotlight_element',
@@ -213,6 +221,8 @@ export interface OrchestratorSnapshot {
   sendVisualSnapshots: boolean;
   /** Parts of a board the student selected or circled for their next question. */
   boardAttention: BoardAttention | null;
+  /** A board being made right now (shown on it while the tutor waits). */
+  boardPrep: BoardPrep | null;
 }
 
 const STORAGE_KEYS = {
@@ -560,6 +570,13 @@ export class SyncOrchestrator {
   private exampleAbort?: AbortController;
   /** Board reviews in flight, by scene id (the walkthrough can wait for one). */
   private boardReviews = new Map<string, Promise<void>>();
+  /** Layout problems measured on each new board before its review (overlaps, cut-off parts). */
+  private measuredLayoutIssues = new Map<string, number>();
+  /** Keeps the tutor talking while a voice board is being made. */
+  private prepBridgeTimer?: ReturnType<typeof setInterval>;
+  /** When the tutor's audio last finished playing (0 once it speaks again). */
+  private tutorAudioEndedAt = 0;
+  private lastStudentSpeechAt = 0;
   private studentLanguageHint: string | null = null;
   private pendingVoiceLanguageCandidate: LockedLanguage | null = null;
   private hasStudentSpokenInSession = false;
@@ -619,6 +636,7 @@ export class SyncOrchestrator {
     this.snapshot = {
       scenes: [],
       boardAttention: null,
+      boardPrep: null,
       activeScene: null,
       activeSceneId: null,
       currentStepId: '',
@@ -840,6 +858,7 @@ export class SyncOrchestrator {
           }
         } else {
           this.patch({ studentSpeaking: speaking });
+          if (speaking) this.lastStudentSpeechAt = Date.now();
           // The student is probably asking about the board: show the tutor the
           // board as it is right now, before it answers.
           if (speaking) {
@@ -914,9 +933,11 @@ export class SyncOrchestrator {
         }
       },
       onTeacherAudioScheduled: (startDelayMs) => {
+        this.noteTutorVoiceResumed(startDelayMs);
         this.walkthrough.onTutorAudioScheduled(startDelayMs);
       },
       onTeacherAudioEnd: () => {
+        this.tutorAudioEndedAt = Date.now();
         this.voiceSyncConductor.onTurnFinished('voice');
         this.walkthrough.onTutorAudioEnd();
         this.flushPendingSilentBoardSync();
@@ -1355,6 +1376,7 @@ export class SyncOrchestrator {
     this.transcriptWatcher.reset();
     this.voiceSyncConductor.unlockScene();
     this.walkthrough.cancel('live ended');
+    this.stopPrepBridge();
     this.liveSession.disconnect();
     this.patch({
       liveTeacherTranscript: '',
@@ -2780,6 +2802,20 @@ export class SyncOrchestrator {
       this.liveSession.isTurnActive() ||
       Boolean(linkMessageId));
     if (hold && clientSceneId) this.heldSceneIds.add(clientSceneId);
+    if (clientSceneId) {
+      this.patch({
+        boardPrep: {
+          sceneId: clientSceneId,
+          title: plainMath(topic),
+          stage: 'planning',
+          parts: 0,
+          startedAt: requestStartedAt,
+          held: hold,
+        },
+      });
+      if (hold) this.startPrepBridge(clientSceneId, topic);
+    }
+    let delivered = false;
 
     if (clientSceneId) {
       const instantScene: VisualBoardScene = isChalkMode
@@ -2998,6 +3034,7 @@ export class SyncOrchestrator {
                   buildProgress: ev.progress,
                 };
           createdScene = initScene;
+          this.updateBoardPrep(initScene.id, { title: plainMath(initScene.title) });
           if (!this.voiceSyncConductor.isTracking(initScene.id) && shouldPace) {
             const paceMode =
               source === 'live' || this.snapshot.teacherSpeaking || this.liveSession.isTurnActive()
@@ -3056,6 +3093,7 @@ export class SyncOrchestrator {
             };
             createdScene = updated;
             this.replaceSceneInPlace(updated);
+            this.updateBoardPrep(ev.sceneId, { stage: 'drawing', parts: updated.layers.length });
             if (this.voiceSyncConductor.isTracking(ev.sceneId)) {
               this.voiceSyncConductor.updateSceneData(updated);
             } else if (!this.heldSceneIds.has(ev.sceneId)) {
@@ -3336,6 +3374,7 @@ export class SyncOrchestrator {
           activity: { ...this.snapshot.activity, visual: 'idle', activeCue: undefined },
         });
       }
+      delivered = Boolean(createdScene);
       return createdScene;
     } catch (err) {
       this.stopVisualProgress();
@@ -3358,6 +3397,8 @@ export class SyncOrchestrator {
     } finally {
       // Marks "no board request in flight" — read by the transcript watcher.
       if (this.visualAbort === abort) this.visualAbort = undefined;
+      // A voice board stays "being prepared" until the tutor starts on it.
+      if (clientSceneId && (!hold || !delivered)) this.clearBoardPrep(clientSceneId);
     }
   }
 
@@ -3387,6 +3428,103 @@ export class SyncOrchestrator {
     return review;
   }
 
+  /** Moves the "being made" status of `sceneId` on (only from `fromStages`, if given). */
+  private updateBoardPrep(sceneId: string, change: Partial<BoardPrep>, fromStages?: BoardPrep['stage'][]) {
+    const prep = this.snapshot.boardPrep;
+    if (!prep || prep.sceneId !== sceneId) return;
+    if (fromStages && !fromStages.includes(prep.stage)) return;
+    if (change.stage && change.stage !== prep.stage) {
+      this.pushLog('board', 'Board status', `${change.stage}${change.parts ? ` (part ${change.parts})` : ''}`);
+    }
+    this.patch({ boardPrep: { ...prep, ...change } });
+  }
+
+  private clearBoardPrep(sceneId: string) {
+    const prep = this.snapshot.boardPrep;
+    if (!prep || prep.sceneId !== sceneId) return;
+    this.stopPrepBridge();
+    this.patch({ boardPrep: null });
+  }
+
+  /**
+   * A voice board takes a while (drawing, then the check). The tutor gives an
+   * introduction meanwhile; if the board still is not ready when it falls
+   * quiet, it is asked to keep the student with it: say it is drawing, add one
+   * relevant detail, then what to look for. Never a question (the student's
+   * answer would cut the walkthrough short), never the board's parts.
+   */
+  private startPrepBridge(sceneId: string, topic: string) {
+    this.stopPrepBridge();
+    let quietSince = Date.now();
+    let bridges = 0;
+    this.prepBridgeTimer = setInterval(() => {
+      const prep = this.snapshot.boardPrep;
+      if (
+        !prep ||
+        prep.sceneId !== sceneId ||
+        prep.stage === 'ready' ||
+        this.walkthrough.isActive() ||
+        this.snapshot.liveStatus !== 'connected' ||
+        bridges >= PREP_MAX_BRIDGES
+      ) {
+        this.stopPrepBridge();
+        return;
+      }
+      const now = Date.now();
+      if (
+        this.snapshot.studentSpeaking ||
+        this.snapshot.teacherSpeaking ||
+        this.liveSession.isTurnActive() ||
+        this.liveSession.isAudioPlaying() ||
+        this.lastStudentSpeechAt > quietSince
+      ) {
+        quietSince = now;
+        return;
+      }
+      // Before the introduction starts there is a short natural pause: wait
+      // longer then, so the bridge never lands on top of the introduction.
+      const spokeSince = this.liveSession.getLastTeacherOutputAt() > prep.startedAt;
+      const wait = bridges > 0 ? PREP_NEXT_BRIDGE_MS : spokeSince ? PREP_FIRST_BRIDGE_MS : PREP_FIRST_BRIDGE_MS + 2000;
+      if (now - quietSince < wait) return;
+      bridges += 1;
+      quietSince = now;
+      const langGuard = this.getLanguageGuardNote();
+      const ask =
+        bridges === 1
+          ? `[The drawing for "${topic}" is still being prepared and appears in a few seconds. Do not leave the student in silence: in one short sentence tell them you are drawing it for them right now, then add ONE short, interesting real-life detail about "${topic}" that the drawing will help with (two sentences at most).`
+          : bridges === 2
+            ? `[The drawing is almost ready. In one or two short sentences, tell the student the ONE thing to look for when it appears, without explaining it yet.`
+            : `[Still finishing the drawing. Say one short, warm sentence that it is nearly there.`;
+      this.pushLog('voice', 'Talking while the board is drawn', `bridge ${bridges}, ${Math.round((now - prep.startedAt) / 1000)}s in (${prep.stage})`);
+      this.liveSession.sendUserText(
+        `${ask} Do not describe or explain the drawing's parts yet, do not greet, and do not ask a question. ${langGuard}]`,
+      );
+    }, 400);
+  }
+
+  private stopPrepBridge() {
+    if (this.prepBridgeTimer !== undefined) {
+      clearInterval(this.prepBridgeTimer);
+      this.prepBridgeTimer = undefined;
+    }
+  }
+
+  /** Logs a long pause in the tutor's voice and what it was waiting for. */
+  private noteTutorVoiceResumed(startDelayMs: number) {
+    const endedAt = this.tutorAudioEndedAt;
+    this.tutorAudioEndedAt = 0;
+    if (!endedAt || this.lastStudentSpeechAt > endedAt) return;
+    const gapMs = Date.now() + Math.max(0, startDelayMs) - endedAt;
+    if (gapMs < SILENT_GAP_LOG_MS) return;
+    const prep = this.snapshot.boardPrep;
+    const why = prep
+      ? `while the board was ${prep.stage === 'drawing' ? 'drawn' : prep.stage === 'ready' ? 'about to start' : prep.stage === 'planning' ? 'planned' : 'checked'}`
+      : this.walkthrough.isActive()
+        ? 'between walkthrough parts'
+        : 'before the tutor spoke again';
+    this.pushLog('voice', `Silent gap ${(gapMs / 1000).toFixed(1)}s`, why);
+  }
+
   /** Waits for a board's review (if one is running), at most `maxMs`. */
   private async waitForBoardReview(sceneId: string, maxMs: number) {
     const review = this.boardReviews.get(sceneId);
@@ -3396,6 +3534,7 @@ export class SyncOrchestrator {
   }
 
   private async runBoardReview(sceneId: string, round: number): Promise<void> {
+    if (round > 1) this.updateBoardPrep(sceneId, { stage: 'fixing' }, ['checking', 'fixing']);
     const scene = this.snapshot.scenes.find((s) => s.id === sceneId);
     if (!scene || (scene.kind !== 'whiteboard' && scene.kind !== 'chalk_scene')) return;
     const contentOf = (s: VisualBoardScene) =>
@@ -3412,6 +3551,7 @@ export class SyncOrchestrator {
           image = render.imageBase64;
           layoutIssues = findLayoutIssues(render.hitBoxes, scene);
           boxes = describeElementBoxes(render.hitBoxes);
+          if (round === 1) this.measuredLayoutIssues.set(sceneId, layoutIssues.length);
         }
       } catch (err) {
         this.pushLog('board', 'Board render for review failed', String(err));
@@ -3564,13 +3704,24 @@ export class SyncOrchestrator {
         stepBySceneId: { ...this.snapshot.stepBySceneId, [companion.id]: BOARD_HOLD_STEP_ID },
       });
     }
-    // Explain only a board that passed its check (or after a short wait: fixes
-    // to later parts still land before they are shown).
-    await this.waitForBoardReview(scene.id, 15000);
-    if (this.snapshot.liveStatus !== 'connected' || !this.heldSceneIds.has(scene.id)) {
-      this.releaseHeldScenes([scene.id], 'cancelled');
-      return;
+    // The picture check takes 20–60 s. A board measured broken (parts on top
+    // of each other, cut off) waits for its fix — the tutor keeps talking and
+    // the board says it is fixing. A board measured clean is explained now:
+    // the check keeps running, and as the walkthrough shows one part at a time,
+    // a later fix usually lands before its part appears (the tutor is told).
+    const measured = this.measuredLayoutIssues.get(scene.id) ?? 0;
+    this.measuredLayoutIssues.delete(scene.id);
+    if (this.boardReviews.has(scene.id) && measured > 0) {
+      this.updateBoardPrep(scene.id, { stage: 'fixing' });
+      await this.waitForBoardReview(scene.id, 20000);
+      if (this.snapshot.liveStatus !== 'connected' || !this.heldSceneIds.has(scene.id)) {
+        this.releaseHeldScenes([scene.id], 'cancelled');
+        return;
+      }
+    } else if (this.boardReviews.has(scene.id)) {
+      this.pushLog('board', 'Board measured clean: explaining while the picture check runs');
     }
+    this.updateBoardPrep(scene.id, { stage: 'ready' });
     this.walkthrough.start(companion ? [scene, companion] : [scene]);
   }
 
@@ -3589,7 +3740,7 @@ export class SyncOrchestrator {
     const walkthroughNote =
       'The board is being prepared off-screen and will be revealed part by part: you will receive [Board walkthrough] prompts, one per part, and each part is drawn exactly as you explain it.';
     const instruction = introAlreadySpoken
-      ? `${walkthroughNote} You already introduced the topic: say nothing more until the first walkthrough prompt arrives. ${langGuard}`
+      ? `${walkthroughNote} You already introduced the topic: do not explain the board yet. If you are asked to say something while it is being drawn, keep it to one or two sentences. ${langGuard}`
       : `${walkthroughNote} While it is being drawn, give the student a warm 2–3 sentence introduction NOW: what "${topic}" is in plain everyday words, and why it matters (one real-life example). Do not explain the board parts yet and do not mention a drawing. Do not ask a question. ${langGuard}`;
     if (!introAlreadySpoken) this.pushLog('voice', 'Asking tutor for intro', 'while the board is drawn');
     return {
@@ -3643,6 +3794,7 @@ export class SyncOrchestrator {
 
   /** Shows one walkthrough step on the board, switching to its board if needed. */
   private revealWalkthroughStep(step: WalkthroughStep) {
+    this.clearBoardPrep(step.sceneId);
     const scene = this.snapshot.scenes.find((s) => s.id === step.sceneId);
     if (!scene) return;
     if (this.snapshot.activeSceneId !== step.sceneId) {
@@ -3662,6 +3814,7 @@ export class SyncOrchestrator {
   private releaseHeldScenes(sceneIds: string[], reason: 'done' | 'cancelled') {
     for (const id of sceneIds) {
       this.heldSceneIds.delete(id);
+      this.clearBoardPrep(id);
       const scene = this.snapshot.scenes.find((s) => s.id === id);
       if (!scene) continue;
       const step = this.snapshot.stepBySceneId[id];

@@ -166,6 +166,7 @@ export function App() {
                 orchestrator.updateSimulationManifest(manifest, sceneId)
               }
               boardAttention={snap.boardAttention}
+              boardPrep={snap.boardPrep}
               onMarkAttention={(ev, kind) => orchestrator.markBoardAttention(ev, kind)}
               onClearAttention={(id) => orchestrator.clearBoardAttention(id)}
               onSendText={(text) => void orchestrator.sendTextMessage(text)}

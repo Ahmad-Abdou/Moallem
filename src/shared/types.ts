@@ -416,6 +416,14 @@ export type BoardDrawCommand =
       cx?: number;
       cy?: number;
       radius?: number;
+      /** orbit: the element circled (the Sun, a planet); it may orbit too. */
+      centerId?: string;
+      /** orbit: real orbital period, same unit for every body on the board (e.g. days). */
+      period?: number;
+      /** orbit: 0 = circle; above 0 an ellipse with the centre at a focus (Kepler). */
+      eccentricity?: number;
+      /** orbit: planets go counter-clockwise (seen from above); set for the other way. */
+      clockwise?: boolean;
       pointerFrames?: { low: number; mid: number; high: number; eliminated?: number[] }[];
       color?: DrawColor;
       drawMs?: number;
@@ -818,6 +826,22 @@ export interface WhiteboardVisualScene {
   isBuilding?: boolean;
   buildProgress?: number;
   buildStatus?: string;
+}
+
+/**
+ * A board being made, as the student sees it: what is happening now, so a quiet
+ * tutor never looks frozen. A voice board stays "being prepared" (blank) until
+ * the tutor starts explaining it.
+ */
+export interface BoardPrep {
+  sceneId: string;
+  title: string;
+  stage: 'planning' | 'drawing' | 'checking' | 'fixing' | 'ready';
+  /** Parts drawn so far. */
+  parts: number;
+  startedAt: number;
+  /** Held back for the voice walkthrough (blank until explained). */
+  held: boolean;
 }
 
 export type VisualBoardScene =

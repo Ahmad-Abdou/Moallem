@@ -9,6 +9,7 @@ import type {
   VisualBoardScene,
   BoardAttention,
   BoardAttentionItem,
+  BoardPrep,
 } from '../shared/types';
 import { AnnotationOverlay } from './AnnotationOverlay';
 import { captureBoardSnapshot } from './captureSnapshot';
@@ -21,6 +22,7 @@ import { StudentSketchLayer } from './StudentSketchLayer';
 import { studentSketchStore } from '../sync/studentSketchStore';
 import { WhiteboardCanvas, type BoardClickTarget } from './WhiteboardCanvas';
 import { AttentionMarks } from './AttentionMarks';
+import { BoardPrepOverlay } from './BoardPrepOverlay';
 import { Icon } from '../ui/Icon';
 import { isScratchBoardId, makeScratchBoard } from '../shared/scratchBoard';
 
@@ -110,9 +112,13 @@ export interface VisualBoardProps {
   onClearAttention?: (itemId?: string) => void;
   /** Send a typed question (the focus-mode prompt bar). */
   onSendText?: (text: string) => void;
+  /** A board being made right now (shown on that board). */
+  boardPrep?: BoardPrep | null;
 }
 
 interface SceneCardProps {
+  /** This board is being made (planning, drawing, checking). */
+  prep?: BoardPrep | null;
   scene: VisualBoardScene;
   index: number;
   isFocused: boolean;
@@ -221,6 +227,7 @@ const FocusPrompt: React.FC<{
 
 const SceneCard: React.FC<SceneCardProps> = ({
   scene,
+  prep = null,
   index,
   isFocused,
   isInactive,
@@ -293,6 +300,11 @@ const SceneCard: React.FC<SceneCardProps> = ({
   }, [editTransition?.nonce]);
 
   const isBuilding = scene.kind === 'whiteboard' && Boolean(scene.isBuilding);
+  // A voice board is blank until the tutor explains it; any board is blank
+  // before its first part arrives: say what is happening instead.
+  const showPrep = Boolean(
+    prep && (prep.held || (scene.kind === 'whiteboard' && scene.layers.length === 0)),
+  );
   const isUpdatingVisual =
     scene.kind === 'whiteboard' && scene.buildStatus === 'Updating visual…';
   const activeStepId = currentStepId || (scene.steps[0]?.id ?? '');
@@ -384,6 +396,8 @@ const SceneCard: React.FC<SceneCardProps> = ({
 
         <AttentionMarks scene={scene} items={attention} stageRef={stageRef} />
 
+        {showPrep && prep && <BoardPrepOverlay prep={prep} />}
+
         <StudentSketchLayer
           scene={scene}
           stageRef={stageRef}
@@ -425,6 +439,17 @@ const SceneCard: React.FC<SceneCardProps> = ({
     <span className="sc-status tone-busy">
       <Icon name="edit" className="ms-sm" />
       Ready to draw
+    </span>
+  ) : showPrep && prep ? (
+    <span role="status" className="sc-status tone-busy">
+      <Icon name={prep.stage === 'checking' || prep.stage === 'fixing' ? 'fact_check' : 'draw'} className="ms-sm" />
+      {prep.stage === 'planning'
+        ? 'Planning…'
+        : prep.stage === 'drawing'
+          ? `Drawing${prep.parts ? ` · part ${prep.parts}` : '…'}`
+          : prep.stage === 'ready'
+            ? 'Starting…'
+            : 'Checking…'}
     </span>
   ) : isBuilding ? (
     <span role="status" className="sc-status tone-busy">
@@ -900,6 +925,7 @@ export const VisualBoard: React.FC<VisualBoardProps> = ({
   onMarkAttention,
   onClearAttention,
   onSendText,
+  boardPrep = null,
 }) => {
   const scrollWrapRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -995,6 +1021,7 @@ export const VisualBoard: React.FC<VisualBoardProps> = ({
               <SceneCard
                 key={scene.id}
                 scene={scene}
+                prep={boardPrep?.sceneId === scene.id ? boardPrep : null}
                 index={index}
                 isFocused={isFocused}
                 isInactive={isInactive}
