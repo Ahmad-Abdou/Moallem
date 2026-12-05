@@ -302,6 +302,8 @@ export type BoardDrawCommand =
       r?: number;
       text?: string;
       subtext?: string;
+      /** Solid fill (a pixel, a coloured cell) instead of the faint card look. */
+      filled?: boolean;
       gateParam?: string;
       intensityParam?: string;
       angle?: number;

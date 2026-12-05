@@ -69,7 +69,7 @@ export const LIVE_TUTOR_TOOLS: FunctionDeclaration[] = [
   {
     name: 'add_to_current_board',
     description:
-      'Add a new drawing layer (annotation, tangent line, callout, curve, vector, or highlight) directly onto the CURRENTLY displayed whiteboard drawing when answering a follow-up question, without replacing or clearing the board. After calling this tool, immediately keep speaking a full, continuous explanation in the student’s language—never update the board silently.',
+      'Add a new drawing layer (annotation, tangent line, callout, curve, vector, highlight, solid shapes, or individual PIXELS on a grid) directly onto the CURRENTLY displayed whiteboard drawing when answering a follow-up question, without replacing or clearing the board. To fill / colour / place pixels on a pixel or raster grid (e.g. "fill the pixels inside the triangle"), use op "pixels" with the graph’s axesId and cells in the graph’s own units — you can add up to 80 pixels in one command, so show them instead of saying it cannot be done. After calling this tool, immediately keep speaking a full, continuous explanation in the student’s language—never update the board silently.',
     behavior: Behavior.NON_BLOCKING,
     parameters: {
       type: Type.OBJECT,
@@ -89,13 +89,13 @@ export const LIVE_TUTOR_TOOLS: FunctionDeclaration[] = [
         commands: {
           type: Type.ARRAY,
           description:
-            '1 to 4 BoardDrawCommand objects in the 960x540 coordinate space (e.g. annotate, callout, vector, tangent, curve, path, shape, equation).',
+            '1 to 4 BoardDrawCommand objects in the 960x540 coordinate space (e.g. annotate, callout, vector, tangent, curve, path, shape, equation, pixels). With axesId, shape and pixels use the graph’s own units instead.',
           items: {
             type: Type.OBJECT,
             properties: {
               op: {
                 type: Type.STRING,
-                enum: ['annotate', 'callout', 'vector', 'tangent', 'curve', 'path', 'shape', 'equation'],
+                enum: ['annotate', 'callout', 'vector', 'tangent', 'curve', 'path', 'shape', 'equation', 'pixels'],
                 description: 'Drawing command type.',
               },
               id: {
@@ -126,7 +126,17 @@ export const LIVE_TUTOR_TOOLS: FunctionDeclaration[] = [
               targetY: { type: Type.NUMBER },
               text: { type: Type.STRING },
               kind: { type: Type.STRING },
-              axesId: { type: Type.STRING },
+              axesId: {
+                type: Type.STRING,
+                description: 'Id of a graph (axes) on the board. For shape/pixels: x, y, w, h and cells are then in that graph’s units (e.g. 0..8 on a pixel grid).',
+              },
+              filled: { type: Type.BOOLEAN, description: 'For shape: solid fill (a pixel, a coloured cell).' },
+              cells: {
+                type: Type.ARRAY,
+                description: 'For pixels: [[x, y], …] lower-left corner of each pixel in the graph’s units; pixel [3,2] covers x 3..4, y 2..3.',
+                items: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+              },
+              cellSize: { type: Type.NUMBER, description: 'For pixels: pixel size in graph units (default 1).' },
               curveExpr: { type: Type.STRING },
               atX: { type: Type.NUMBER },
               points: {

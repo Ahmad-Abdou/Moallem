@@ -333,6 +333,7 @@ export function normalizeDrawCommand(
           ? { intensityParam: obj.intensityParam.trim() }
           : {}),
         ...(typeof obj.angle === 'number' && Number.isFinite(obj.angle) ? { angle: obj.angle } : {}),
+        ...(obj.filled === true ? { filled: true } : {}),
         color: coerceDrawColor(obj.color, 'sky'),
         ...(drawMs ? { drawMs } : {}),
       };

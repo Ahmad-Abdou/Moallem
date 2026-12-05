@@ -250,7 +250,46 @@ export function detectLanguageHint(text: string): string | null {
   return detectExplicitLanguageSwitch(text) ?? detectInitialLanguage(text);
 }
 
-function normalizeAddedCommand(raw: unknown, idx: number): BoardDrawCommand | null {
+/** A graph on the board: maps its own units (e.g. pixel grid 0..8) to board coordinates. */
+interface AxesFrame {
+  id: string;
+  toX: (v: number) => number;
+  toY: (v: number) => number;
+  /** Board units per one graph unit. */
+  unitW: number;
+  unitH: number;
+}
+
+function axesFramesOf(scene: WhiteboardVisualScene): Map<string, AxesFrame> {
+  const out = new Map<string, AxesFrame>();
+  for (const layer of scene.layers) {
+    for (const c of layer.commands) {
+      if (c.op !== 'axes') continue;
+      const xMin = Number.isFinite(c.xMin) ? c.xMin : -5;
+      const xMax = Number.isFinite(c.xMax) && c.xMax > xMin ? c.xMax : xMin + 10;
+      const yMin = Number.isFinite(c.yMin) ? c.yMin : -2;
+      const yMax = Number.isFinite(c.yMax) && c.yMax > yMin ? c.yMax : yMin + 10;
+      out.set(c.id, {
+        id: c.id,
+        toX: (v) => c.x + ((v - xMin) / (xMax - xMin)) * c.w,
+        toY: (v) => c.y + c.h - ((v - yMin) / (yMax - yMin)) * c.h,
+        unitW: c.w / (xMax - xMin),
+        unitH: c.h / (yMax - yMin),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * One added command, or several for `pixels` (one solid square per cell).
+ * Shapes and pixels may be given in a graph's own units with `axesId`.
+ */
+function normalizeAddedCommand(
+  raw: unknown,
+  idx: number,
+  axes: Map<string, AxesFrame> = new Map(),
+): BoardDrawCommand | BoardDrawCommand[] | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   const op = typeof obj.op === 'string' ? obj.op : 'callout';
@@ -258,8 +297,40 @@ function normalizeAddedCommand(raw: unknown, idx: number): BoardDrawCommand | nu
     typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : makeId(`cmd-${idx}`);
   const label = typeof obj.label === 'string' && obj.label.trim() ? obj.label.trim() : undefined;
   const color = coerceDrawColor(obj.color, 'amber');
+  const frame =
+    typeof obj.axesId === 'string' && obj.axesId.trim()
+      ? axes.get(obj.axesId.trim()) ?? (axes.size === 1 ? [...axes.values()][0] : undefined)
+      : undefined;
 
   switch (op) {
+    case 'pixels': {
+      // Solid squares on a grid: cells are [x, y] of each pixel's lower-left
+      // corner in the graph's units (pixel (3,2) covers 3..4 × 2..3).
+      const f = frame ?? (axes.size === 1 ? [...axes.values()][0] : undefined);
+      const size = Math.max(0.05, finiteOr(obj.cellSize, 1));
+      const cells = Array.isArray(obj.cells)
+        ? obj.cells
+            .filter((c): c is [unknown, unknown] => Array.isArray(c) && c.length >= 2)
+            .map(([cx, cy]): [number, number] => [finiteOr(cx, NaN), finiteOr(cy, NaN)])
+            .filter(([cx, cy]) => Number.isFinite(cx) && Number.isFinite(cy))
+            .slice(0, 80)
+        : [];
+      if (!cells.length) return null;
+      const name = label ?? 'pixel';
+      return cells.map(([gx, gy], k): BoardDrawCommand => ({
+        op: 'shape',
+        id: `${id}-${k}`,
+        label: `${name} (${gx},${gy})`,
+        kind: 'rect',
+        x: f ? f.toX(gx + size / 2) : gx,
+        y: f ? f.toY(gy + size / 2) : gy,
+        w: f ? Math.max(4, size * f.unitW - 2) : 24,
+        h: f ? Math.max(4, size * f.unitH - 2) : 24,
+        filled: true,
+        color,
+        drawMs: 120,
+      }));
+    }
     case 'annotate': {
       const targetId = typeof obj.targetId === 'string' ? obj.targetId.trim() : '';
       if (!targetId) return null;
@@ -365,25 +436,35 @@ function normalizeAddedCommand(raw: unknown, idx: number): BoardDrawCommand | nu
       const text = typeof obj.text === 'string' && obj.text.trim() ? obj.text.trim() : undefined;
       const subtext =
         typeof obj.subtext === 'string' && obj.subtext.trim() ? obj.subtext.trim() : undefined;
+      const filled = obj.filled === true;
+      const sized = obj.w !== undefined || obj.h !== undefined || obj.r !== undefined;
+      // An empty card with no text and no size is noise; a sized or filled
+      // shape (a pixel, a marker, a region) is a real drawing.
       if (
         (kind === 'rect' || kind === 'pill' || kind === 'circle' || kind === 'ellipse') &&
         !text &&
-        !subtext
+        !subtext &&
+        !filled &&
+        !sized
       ) {
         return null;
       }
+      // With axesId, x/y is the centre and w/h/r the size in the graph's own units.
+      const x = finiteOr(obj.x, 480);
+      const y = finiteOr(obj.y, 270);
       return {
         op: 'shape',
         id,
         label,
         kind,
-        x: finiteOr(obj.x, 480),
-        y: finiteOr(obj.y, 270),
-        w: finiteOr(obj.w, 120),
-        h: finiteOr(obj.h, 48),
-        r: finiteOr(obj.r, 24),
+        x: frame ? frame.toX(x) : x,
+        y: frame ? frame.toY(y) : y,
+        w: frame && obj.w !== undefined ? finiteOr(obj.w, 1) * frame.unitW : finiteOr(obj.w, 120),
+        h: frame && obj.h !== undefined ? finiteOr(obj.h, 1) * frame.unitH : finiteOr(obj.h, 48),
+        r: frame && obj.r !== undefined ? finiteOr(obj.r, 0.5) * frame.unitW : finiteOr(obj.r, 24),
         text,
         subtext,
+        filled: filled || undefined,
         color,
       };
     }
@@ -1586,14 +1667,23 @@ export class SyncOrchestrator {
         const speakCue = String(args.speak_cue ?? label).trim() || label;
         const rawCommands = Array.isArray(args.commands) ? args.commands : [];
         const commands: BoardDrawCommand[] = [];
+        const axes = axesFramesOf(scene);
         for (let i = 0; i < rawCommands.length; i++) {
-          const cmd = normalizeAddedCommand(rawCommands[i], i);
-          if (cmd) commands.push(cmd);
+          const cmd = normalizeAddedCommand(rawCommands[i], i, axes);
+          if (Array.isArray(cmd)) commands.push(...cmd);
+          else if (cmd) commands.push(cmd);
         }
         if (commands.length === 0) {
           this.armSilentToolWatchdog(name);
+          const axesIds = [...axes.keys()];
           return {
-            response: { error: 'At least one valid draw command is required.' },
+            response: {
+              error:
+                'None of the commands could be drawn. Use one of the ops: annotate (targetId), callout (x, y, text), vector, tangent, curve, path (points), equation, ' +
+                'shape (kind + x, y and w/h or text; set filled:true for a solid square), or pixels (axesId + cells [[x,y],…] in the graph\'s own units, e.g. to fill pixels of a raster grid). ' +
+                (axesIds.length ? `Graphs on this board: ${axesIds.join(', ')}. ` : '') +
+                'Fix the command and call add_to_current_board again; do not tell the student it is impossible.',
+            },
             scheduling: FunctionResponseScheduling.WHEN_IDLE,
           };
         }
@@ -3589,6 +3679,11 @@ export class SyncOrchestrator {
         },
       });
       this.pushLog('board', 'Visual edit error', message);
+      this.sendSilentLiveText(
+        `[System — do not read aloud. ${this.getLanguageGuardNote()}]: The board edit "${instruction.slice(0, 160)}" did not go through (${message.slice(0, 160)}). ` +
+          'Nothing changed on screen. Tell the student in one short sentence that the change did not work this time, then try a smaller change yourself: ' +
+          'add_to_current_board (shape / pixels / annotate) to add things, or edit_visual_board again with a simpler instruction. Do not claim the board cannot do it.',
+      );
       return null;
     }
   }

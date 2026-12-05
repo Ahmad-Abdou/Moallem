@@ -759,6 +759,7 @@ function buildVisualEditSystemInstruction(): string {
     '- "remove the battery then how would the circuit be?" -> remove_cmd `batt` + remove_run `electrons` + remove_run `lamp-glow` + set_param `voltage` 0 (if present) + add_cmd callout explaining no power source means zero current.',
     '- "change the color of the circle to red" -> update_cmd `rot-orbit` { "color": "red" }.',
     '- "change rotation from 90 to 120" -> set_param `angle` 120, durationMs: 950.',
+    '- PIXELS on a grid ("fill the pixels inside the triangle", "move the pixels into the triangle", "color pixel (3,2)"): add one `add_cmd` per pixel: { "op": "shape", "kind": "rect", "filled": true, "x": <board x of the pixel centre>, "y": <board y of the pixel centre>, "w": <one grid unit in board px, minus 2>, "h": <same>, "color": "amber", "label": "pixel (3,2)" }. Convert grid units with the `axes` command: boardX = axes.x + (gx - xMin) / (xMax - xMin) * axes.w, boardY = axes.y + axes.h - (gy - yMin) / (yMax - yMin) * axes.h, using the pixel centre (gx + 0.5, gy + 0.5). Only pixels whose centre is inside the shape count as inside. To "move" existing cells into a shape, add the filled pixels inside it (and remove or dim the old ones). Never answer that pixels cannot be drawn.',
     '- "expand the size of the second diagram" -> update_cmd on right axes (`axes-right` or second `axes`) with `scaleFactor: 1.3` (ensuring coords stay inside 960x540).',
   ].join('\n');
 }

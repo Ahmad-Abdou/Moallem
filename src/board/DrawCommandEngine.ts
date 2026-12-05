@@ -1236,15 +1236,27 @@ function renderShape(
     ctx.stroke();
   } else {
     // 'rect' | 'pill'
-    const rad = cmd.kind === 'pill' ? h / 2 : 10;
-    drawRoundRect(ctx, -w / 2, -h / 2, w, h, rad);
-    ctx.fillStyle = '#0B1222';
-    ctx.fill();
-    ctx.fillStyle = col.fill;
-    ctx.fill();
-    ctx.strokeStyle = col.stroke;
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    if (cmd.filled) {
+      // A solid cell (a pixel on a grid): full colour, crisp edge.
+      drawRoundRect(ctx, -w / 2, -h / 2, w, h, cmd.kind === 'pill' ? h / 2 : Math.min(3, w / 6));
+      ctx.fillStyle = col.stroke;
+      ctx.globalAlpha *= 0.85;
+      ctx.fill();
+      ctx.globalAlpha /= 0.85;
+      ctx.strokeStyle = '#0B1222';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      const rad = cmd.kind === 'pill' ? h / 2 : 10;
+      drawRoundRect(ctx, -w / 2, -h / 2, w, h, rad);
+      ctx.fillStyle = '#0B1222';
+      ctx.fill();
+      ctx.fillStyle = col.fill;
+      ctx.fill();
+      ctx.strokeStyle = col.stroke;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
   }
 
   // Labels & subtext
