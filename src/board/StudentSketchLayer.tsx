@@ -903,18 +903,44 @@ export const StudentSketchLayer: React.FC<StudentSketchLayerProps> = ({
   const hasShapes = shapes.length > 0;
   if (!active && !hasShapes && variant !== 'dock') return null;
 
-  const btn = (on: boolean): React.CSSProperties => ({
-    padding: '4px 9px',
-    borderRadius: 8,
-    border: on ? '1px solid rgba(250, 204, 21, 0.7)' : '1px solid #334155',
-    background: on ? 'rgba(250, 204, 21, 0.16)' : 'rgba(15, 23, 42, 0.9)',
-    color: on ? '#FEF08A' : '#CBD5E1',
-    fontSize: 11.5,
-    fontWeight: 600,
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-  });
   const unit = rect.width / VW; // screen px per board unit
+
+  // The rail grows with the selection's buttons: when the labelled rail would
+  // not fit the board's height, it shows icons only (labels stay as tooltips).
+  const railButtons =
+    7 +
+    (selected && CLOSED_KINDS.has(selected.kind) ? 1 : 0) +
+    (selected ? 1 : 0) +
+    (tutorSelNow?.edited ? 1 : 0) +
+    (hasShapes ? 1 : 0) +
+    (tutorEdited ? 1 : 0) +
+    (hasShapes || tutorEdited ? 1 : 0);
+  const railFixedPx = 12 + 97 + 3 * 9 + (selected || tutorSelNow ? 40 : 0); // padding, colours, separators, turn pair
+  const railCompact = railFixedPx + railButtons * 45 > rect.height - 16;
+
+  /** One button of the drawing rail on the board's left edge: icon, short label. */
+  const railBtn = (b: {
+    icon: string;
+    label: string;
+    title: string;
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+    on?: boolean;
+    disabled?: boolean;
+    tone?: 'check';
+  }) => (
+    <button
+      type="button"
+      className={`rail-btn${b.on ? ' is-on' : ''}${b.tone ? ` is-${b.tone}` : ''}`}
+      aria-pressed={b.on === undefined ? undefined : b.on}
+      aria-label={b.label || b.title}
+      title={b.title}
+      disabled={b.disabled}
+      onClick={b.onClick}
+    >
+      <Icon name={b.icon} />
+      {b.label && <span className="rail-label">{b.label}</span>}
+    </button>
+  );
 
   /** Focus-mode dock (Stitch): icon tools down the left, status pill on top. */
   const renderDock = () => {
@@ -1247,119 +1273,67 @@ export const StudentSketchLayer: React.FC<StudentSketchLayerProps> = ({
           data-snapshot-skip="true"
           role="toolbar"
           aria-label="Drawing tools"
+          aria-orientation="vertical"
+          className={`sketch-rail${railCompact ? ' is-compact' : ''}`}
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
-          style={{
-            position: 'absolute',
-            left: rect.left + 8,
-            top: rect.top + 8,
-            zIndex: 9,
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 5,
-            maxWidth: Math.max(240, rect.width - 16),
-            padding: 6,
-            borderRadius: 10,
-            background: 'rgba(11, 17, 32, 0.88)',
-            border: '1px solid #334155',
-            boxShadow: '0 8px 22px rgba(0,0,0,0.35)',
-          }}
+          style={{ left: rect.left + 8, top: rect.top + 8, maxHeight: rect.height - 16 }}
         >
-          <button type="button" style={btn(tool === 'pen')} onClick={() => setTool('pen')} title="Draw. Rough shapes are cleaned up into circles, boxes, triangles, lines and arrows">
-            ✏️ Pen
-          </button>
-          <button type="button" style={btn(tool === 'select')} onClick={() => setTool('select')} title="Select, move and resize your shapes. Click part of the tutor's drawing to move it or change its colour">
-            ⬚ Select
-          </button>
-          <button type="button" style={btn(tool === 'text')} onClick={() => setTool('text')} title="Add a text label">
-            T Text
-          </button>
-          <button type="button" style={btn(tool === 'eraser')} onClick={() => setTool('eraser')} title="Click a shape to erase it">
-            ⌫ Erase
-          </button>
-          <button type="button" style={btn(assist)} onClick={() => setAssist((a) => !a)} title="Shape assist: turn rough strokes into clean shapes">
-            {assist ? '✨ Assist on' : '〰 Raw pen'}
-          </button>
-          <span style={{ width: 1, height: 18, background: '#334155', margin: '0 2px' }} />
-          {COLORS.map((c) => (
-            <button
-              key={c.hex}
-              type="button"
-              aria-label={`Colour ${c.name}`}
-              onClick={() => recolor(c.hex)}
-              style={{
-                width: 18,
-                height: 18,
-                borderRadius: 999,
-                background: c.hex,
-                border: color === c.hex ? '2px solid #F8FAFC' : '2px solid transparent',
-                boxShadow: color === c.hex ? '0 0 0 1px #0F172A inset' : undefined,
-                cursor: 'pointer',
-                padding: 0,
-              }}
-            />
-          ))}
-          {selected && CLOSED_KINDS.has(selected.kind) && (
-            <button type="button" style={btn(Boolean(selected.filled))} onClick={toggleFill}>
-              ◼ Fill
-            </button>
-          )}
-          {selected && (
-            <button type="button" style={btn(false)} onClick={deleteSelected}>
-              🗑 Delete
-            </button>
-          )}
+          {railBtn({ icon: 'edit', label: 'Pen', on: tool === 'pen', onClick: () => setTool('pen'), title: 'Draw. Rough shapes are cleaned up into circles, boxes, triangles, lines and arrows' })}
+          {railBtn({ icon: 'arrow_selector_tool', label: 'Select', on: tool === 'select', onClick: () => setTool('select'), title: "Select, move and resize your shapes. Click part of the tutor's drawing to move it or change its colour" })}
+          {railBtn({ icon: 'title', label: 'Text', on: tool === 'text', onClick: () => setTool('text'), title: 'Add a text label' })}
+          {railBtn({ icon: 'ink_eraser', label: 'Erase', on: tool === 'eraser', onClick: () => setTool('eraser'), title: 'Click a shape to erase it' })}
+          {railBtn({
+            icon: assist ? 'auto_fix_high' : 'gesture',
+            label: assist ? 'Assist' : 'Raw pen',
+            on: assist,
+            onClick: () => setAssist((a) => !a),
+            title: assist
+              ? 'Shape assist is on: rough strokes become clean shapes. Click for the raw pen'
+              : 'Raw pen: strokes stay as drawn. Click to turn shape assist on',
+          })}
+          <span className="rail-sep" aria-hidden="true" />
+          <div className="rail-swatches" role="group" aria-label="Colour">
+            {COLORS.map((c) => (
+              <button
+                key={c.hex}
+                type="button"
+                aria-label={`Colour ${c.name}`}
+                title={c.name}
+                className={`rail-swatch${color === c.hex ? ' is-on' : ''}`}
+                style={{ background: c.hex }}
+                onClick={() => recolor(c.hex)}
+              />
+            ))}
+          </div>
+          {(selected || tutorSelNow) && <span className="rail-sep" aria-hidden="true" />}
+          {selected && CLOSED_KINDS.has(selected.kind) &&
+            railBtn({ icon: 'format_color_fill', label: 'Fill', on: Boolean(selected.filled), onClick: toggleFill, title: 'Fill the selected shape' })}
+          {selected && railBtn({ icon: 'delete', label: 'Delete', onClick: deleteSelected, title: 'Delete the selected shape' })}
           {(selected || tutorSelNow) && (
-            <>
-              <button type="button" style={btn(false)} onClick={(e) => turnSelection(e.shiftKey ? -90 : -15)} title="Turn left 15° (Shift: 90°). Or drag the round handle above it">
-                ⟲
-              </button>
-              <button type="button" style={btn(false)} onClick={(e) => turnSelection(e.shiftKey ? 90 : 15)} title="Turn right 15° (Shift: 90°). Or drag the round handle above it">
-                ⟳
-              </button>
-            </>
+            <div className="rail-pair">
+              {railBtn({ icon: 'rotate_left', label: '', onClick: (e) => turnSelection(e.shiftKey ? -90 : -15), title: 'Turn left 15° (Shift: 90°). Or drag the round handle above it' })}
+              {railBtn({ icon: 'rotate_right', label: '', onClick: (e) => turnSelection(e.shiftKey ? 90 : 15), title: 'Turn right 15° (Shift: 90°). Or drag the round handle above it' })}
+            </div>
           )}
-          {tutorSelNow?.edited && (
-            <button type="button" style={btn(false)} onClick={restoreTutorElement} title="Put this part of the tutor's drawing back where the tutor drew it">
-              ↺ Restore
-            </button>
-          )}
-          <span style={{ width: 1, height: 18, background: '#334155', margin: '0 2px' }} />
-          <button type="button" style={btn(false)} onClick={() => studentSketchStore.undo(sceneId)} disabled={!studentSketchStore.canUndo(sceneId)} title="Undo (Ctrl+Z)">
-            ↶ Undo
-          </button>
-          {hasShapes && (
-            <button type="button" style={btn(false)} onClick={() => commit([], 'cleared all their shapes')}>
-              Clear
-            </button>
-          )}
-          {tutorEdited && (
-            <button
-              type="button"
-              style={btn(false)}
-              onClick={() => {
+          {tutorSelNow?.edited &&
+            railBtn({ icon: 'settings_backup_restore', label: 'Restore', onClick: restoreTutorElement, title: "Put this part of the tutor's drawing back where the tutor drew it" })}
+          <span className="rail-sep" aria-hidden="true" />
+          {railBtn({ icon: 'undo', label: 'Undo', onClick: () => studentSketchStore.undo(sceneId), disabled: !studentSketchStore.canUndo(sceneId), title: 'Undo (Ctrl+Z)' })}
+          {hasShapes && railBtn({ icon: 'layers_clear', label: 'Clear', onClick: () => commit([], 'cleared all their shapes'), title: 'Remove all your shapes' })}
+          {tutorEdited &&
+            railBtn({
+              icon: 'restart_alt',
+              label: 'Reset',
+              onClick: () => {
                 studentSketchStore.resetTutorEdits(sceneId);
                 setTutorSel(null);
-              }}
-              title="Put every part of the tutor's drawing back where the tutor drew it"
-            >
-              ↺ Reset board
-            </button>
-          )}
-          {(hasShapes || tutorEdited) && (
-            <button
-              type="button"
-              onClick={() => studentSketchStore.ask(sceneId, '')}
-              title="Ask the tutor whether your drawing is right"
-              style={{ ...btn(false), border: '1px solid rgba(52, 211, 153, 0.55)', background: 'rgba(52, 211, 153, 0.16)', color: '#6EE7B7' }}
-            >
-              ✓ Check my drawing
-            </button>
-          )}
-          <button type="button" style={btn(false)} onClick={onClose} title="Close drawing tools (your shapes stay)">
-            ✕
-          </button>
+              },
+              title: "Put every part of the tutor's drawing back where the tutor drew it",
+            })}
+          {(hasShapes || tutorEdited) &&
+            railBtn({ icon: 'task_alt', label: 'Check', tone: 'check', onClick: () => studentSketchStore.ask(sceneId, ''), title: 'Ask the tutor whether your drawing is right' })}
+          {railBtn({ icon: 'close', label: 'Close', onClick: onClose, title: 'Close drawing tools (your shapes stay)' })}
         </div>
       )}
 

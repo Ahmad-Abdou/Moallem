@@ -2333,3 +2333,120 @@ button.scene-cue-pill:hover {
   .board-prep-bar span,
   .board-prep-steps li.is-active .board-prep-dot { animation: none; }
 }
+
+/* ── Drawing tools as a rail down the board's left edge (normal view) ── */
+.sketch-rail {
+  position: absolute;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 12px;
+  background: rgba(11, 17, 32, 0.9);
+  border: 1px solid #334155;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+.rail-btn {
+  width: 52px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 2px 4px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease-out, color 120ms ease-out;
+}
+.rail-btn .ms-icon {
+  font-size: 19px;
+}
+.rail-btn:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.14);
+  color: #f8fafc;
+}
+.rail-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.rail-btn.is-on {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: rgba(250, 204, 21, 0.16);
+  color: #fef08a;
+}
+.rail-btn.is-check {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+}
+.rail-label {
+  white-space: nowrap;
+}
+.rail-pair {
+  display: flex;
+  gap: 2px;
+}
+.rail-pair .rail-btn {
+  width: 25px;
+  padding: 5px 0;
+}
+.rail-pair .rail-btn .ms-icon {
+  font-size: 17px;
+}
+.rail-sep {
+  width: 30px;
+  height: 1px;
+  margin: 3px 0;
+  background: #334155;
+  flex-shrink: 0;
+}
+.rail-swatches {
+  display: grid;
+  grid-template-columns: repeat(2, 18px);
+  gap: 6px;
+  padding: 2px 0 3px;
+  flex-shrink: 0;
+}
+.rail-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+}
+.rail-swatch.is-on {
+  border-color: #f8fafc;
+  box-shadow: 0 0 0 1px #0f172a inset;
+}
+/* A short board: icons only, so the whole rail fits. */
+.sketch-rail.is-compact .rail-btn {
+  width: 36px;
+  padding: 4px 2px;
+}
+.sketch-rail.is-compact .rail-btn .ms-icon {
+  font-size: 18px;
+}
+.sketch-rail.is-compact .rail-swatches {
+  gap: 5px;
+}
+.sketch-rail.is-compact .rail-label {
+  display: none;
+}
+.sketch-rail.is-compact .rail-pair .rail-btn {
+  width: 17px;
+}
+.sketch-rail.is-compact .rail-pair .rail-btn .ms-icon {
+  font-size: 15px;
+}
