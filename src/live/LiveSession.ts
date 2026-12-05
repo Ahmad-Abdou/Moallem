@@ -1,6 +1,6 @@
 /**
  * Manages the real-time bidirectional voice + tool-calling + vision session
- * with Gemini Live (`gemini-3.8-live`) over an ephemeral token minted by
+ * with Gemini Live (`gemini-4-live`) over an ephemeral token minted by
  * `POST /api/token`.
  */
 import {
@@ -470,7 +470,7 @@ export class LiveSession {
     return ai.live.connect({
       model,
       config: {
-        // CRITICAL gemini-3.8-live rules:
+        // CRITICAL Gemini Live rules (gemini-3.8-live, kept for gemini-4-live):
         // NEVER pass enableAffectiveDialog, proactiveAudio: false, or thinkingConfig.
         responseModalities: [Modality.AUDIO],
         speechConfig: {

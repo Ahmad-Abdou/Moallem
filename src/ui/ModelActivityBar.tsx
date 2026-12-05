@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  LIVE_MODEL,
   VISUAL_MODEL,
   type ChatModelId,
   type HealthResponse,
@@ -23,6 +24,8 @@ function formatModelShort(modelId: string): string {
   switch (modelId) {
     case 'gemini-3.6-flash':
       return '3.6 Flash';
+    case 'gemini-4-live':
+      return '4 Live';
     case 'gemini-3.8-live':
       return '3.8 Live';
     case 'gemini-4-hydrogen':
@@ -103,7 +106,7 @@ export const ModelActivityBar: React.FC<ModelActivityBarProps> = ({
     : chatBusy
       ? 'Thinking'
       : 'Board Synced';
-  const modelsTitle = `Voice: 3.8 Live (${voiceStateLabel}) · Visuals: ${formatModelShort(
+  const modelsTitle = `Voice: ${formatModelShort(health?.models.live ?? LIVE_MODEL)} (${voiceStateLabel}) · Visuals: ${formatModelShort(
     health?.models.visual ?? VISUAL_MODEL,
   )} (${activity.visual}) · Chat: ${formatModelShort(selectedChatModel)} (${activity.reasoner})`;
 

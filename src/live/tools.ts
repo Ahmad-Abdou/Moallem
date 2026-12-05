@@ -1,5 +1,5 @@
 /**
- * Non-blocking tool declarations exposed to the Gemini Live voice tutor (`gemini-3.8-live`).
+ * Non-blocking tool declarations exposed to the Gemini Live voice tutor (`gemini-4-live`).
  *
  * Every declaration uses `Behavior.NON_BLOCKING` so the tutor keeps speaking naturally
  * while the Visual Director, Deep Reasoner, or live whiteboard runs asynchronously.

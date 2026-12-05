@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   CONVERSATION_LANGUAGES,
+  LIVE_MODEL,
   type ConversationLanguageId,
   type LiveVoiceId,
   type LockedLanguage,
@@ -154,7 +155,7 @@ export const LiveDock: React.FC<LiveDockProps> = ({
 
   const statusText = voiceStatusText({ liveStatus, studentSpeaking, teacherSpeaking, paused, micMuted, selectedVoice });
   const sub = isConnected
-    ? `${lockedLanguage ?? 'Auto language'} · gemini-3.8-live`
+    ? `${lockedLanguage ?? 'Auto language'} · ${LIVE_MODEL}`
     : 'Text & board stay synced';
 
   const visibleError =

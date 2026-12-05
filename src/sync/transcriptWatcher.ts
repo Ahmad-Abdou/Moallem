@@ -4,7 +4,7 @@
  * If the tutor speaks for >6 seconds about a substantial new concept while NO
  * visual scene exists yet on the board (`hasExistingScenes() === false`) and
  * no visual tool was called, this watcher quietly triggers visual generation
- * and injects the resulting `BoardManifest` silently into `gemini-3.8-live`.
+ * and injects the resulting `BoardManifest` silently into the live tutor (`gemini-4-live`).
  */
 
 export interface TranscriptVisualTrigger {

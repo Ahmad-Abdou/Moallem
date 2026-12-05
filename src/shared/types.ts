@@ -1,4 +1,4 @@
-export const LIVE_MODEL = 'gemini-3.8-live';
+export const LIVE_MODEL = 'gemini-4-live';
 export const VISUAL_MODEL = 'gemini-3.6-flash';
 export const CHAT_MODELS = ['gemini-4-neon', 'gemini-4-hydrogen', 'gemini-4-argon'] as const;
 export type ChatModelId = (typeof CHAT_MODELS)[number];

@@ -2,7 +2,7 @@
  * Closed-loop Shared Blackboard + Multi-Model Sync Orchestrator.
  *
  * Bridges:
- *  - Live Voice (`gemini-3.8-live` via `LiveSession`)
+ *  - Live Voice (`gemini-4-live` via `LiveSession`)
  *  - Text Chat (`gemini-4-neon` / `gemini-4-hydrogen` / `gemini-4-argon` via `/api/chat`)
  *  - Visual Director (`gemini-4-hydrogen` via `/api/visual` — live NDJSON whiteboard, structured, simulation)
  *  - Deep Reasoner (`gemini-4-neon` via `/api/reason`)
@@ -4776,7 +4776,7 @@ export class SyncOrchestrator {
           !this.liveSession.isTurnActive()
         ) {
           this.liveSession.sendBoardFrame(dataUrl);
-          this.pushLog('board', 'Sent board snapshot', 'JPEG frame to 3.8 Live');
+          this.pushLog('board', 'Sent board snapshot', `JPEG frame to ${LIVE_MODEL}`);
         }
       } catch {
         /* ignore snapshot failure */
