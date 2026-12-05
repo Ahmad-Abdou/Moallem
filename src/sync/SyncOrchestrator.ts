@@ -63,12 +63,15 @@ import {
   type ExampleCard,
   type ExampleExtractRequest,
   type ExampleExtractResponse,
+  type SpokenTextRequest,
+  type SpokenTextResponse,
   exampleCardMarkdown,
 } from '../shared/types';
 import { TranscriptWatcher } from './transcriptWatcher';
 import { VoiceSyncConductor } from './VoiceSyncConductor';
 import { BoardWalkthrough, type WalkthroughStep } from './BoardWalkthrough';
 import { describeBoardForTutor } from './boardFacts';
+import { hasSpokenNumbers, spokenNumbersToDigits } from '../shared/spokenNumbers';
 import { studentSketchStore } from './studentSketchStore';
 import { lastWhiteboardHitBoxes } from '../board/DrawCommandEngine';
 import { describeElementBoxes, findLayoutIssues, renderBoardForReview } from '../board/boardReview';
@@ -977,12 +980,14 @@ export class SyncOrchestrator {
         this.pendingVoiceSceneId = undefined;
         const msgId = makeId('msg');
         this.lastVoiceAssistantMsgId = msgId;
+        // Shown with digits at once; polished (points, math) a moment later.
+        const shown = spokenNumbersToDigits(text);
         const msg: ChatMessage = {
           id: msgId,
           role: 'assistant',
           source: 'voice',
           model: LIVE_MODEL,
-          text,
+          text: shown,
           createdAt: Date.now(),
           visualSceneId,
         };
@@ -990,6 +995,7 @@ export class SyncOrchestrator {
           liveTeacherTranscript: '',
           messages: [...this.snapshot.messages, msg],
         });
+        void this.polishSpokenText(msgId, text, shown);
         void this.captureSpokenExample(text);
       },
       onInterrupted: (source) => {
@@ -1730,6 +1736,36 @@ export class SyncOrchestrator {
   private linkMessageToScene(messageId: string, sceneId: string) {
     if (!this.snapshot.messages.some((m) => m.id === messageId)) return;
     this.updateMessage(messageId, { visualSceneId: sceneId });
+  }
+
+  /**
+   * The transcript spells numbers out ("the points four and zero"). Rewrites
+   * the finished voice message for reading: digits, points as $(4, 0)$, spoken
+   * math as LaTeX. The rest of the words are kept; the server refuses a
+   * rewrite that changed them.
+   */
+  private async polishSpokenText(msgId: string, spoken: string, shown: string) {
+    if (!hasSpokenNumbers(spoken)) return;
+    const body: SpokenTextRequest = {
+      text: spoken,
+      language: this.snapshot.lockedLanguage ?? this.studentLanguageHint ?? undefined,
+    };
+    try {
+      const res = await fetch('/api/visual/spoken-text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(12000),
+      });
+      const data = (await res.json().catch(() => ({}))) as SpokenTextResponse;
+      if (!data.text) return;
+      // Only if the message is still the one shown (nothing else changed it).
+      const current = this.snapshot.messages.find((m) => m.id === msgId);
+      if (!current || current.text !== shown) return;
+      this.updateMessage(msgId, { text: data.text });
+    } catch {
+      // The digits from the rule-based pass stay.
+    }
   }
 
   /**

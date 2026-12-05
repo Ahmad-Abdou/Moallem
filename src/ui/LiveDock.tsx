@@ -7,6 +7,7 @@ import {
   type LockedLanguage,
 } from '../shared/types';
 import { Icon } from './Icon';
+import { spokenNumbersToDigits } from '../shared/spokenNumbers';
 
 export type LiveStatus = 'idle' | 'connecting' | 'connected' | 'error';
 
@@ -192,7 +193,7 @@ export const LiveDock: React.FC<LiveDockProps> = ({
           )}
           {liveTeacherTranscript && (
             <div className="caption-line caption-teacher">
-              <span className="caption-who">Tutor:</span> {liveTeacherTranscript}
+              <span className="caption-who">Tutor:</span> {spokenNumbersToDigits(liveTeacherTranscript)}
             </div>
           )}
         </div>

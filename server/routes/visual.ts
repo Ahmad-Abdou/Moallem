@@ -48,7 +48,13 @@ import { applyWhiteboardEditOps } from '../lib/whiteboardEditor';
 import { auditWhiteboardScene, patchChalkScene } from '../lib/boardCheck';
 import { planStudentMotion } from '../lib/studentMotion';
 import { extractSpokenExample } from '../lib/exampleExtract';
-import type { ExampleExtractRequest, ExampleExtractResponse } from '../../src/shared/types';
+import { writeSpokenText } from '../lib/spokenText';
+import type {
+  ExampleExtractRequest,
+  ExampleExtractResponse,
+  SpokenTextRequest,
+  SpokenTextResponse,
+} from '../../src/shared/types';
 
 export const visualRouter = Router();
 
@@ -978,6 +984,28 @@ visualRouter.post('/visual/example', async (req, res) => {
   } catch (err) {
     if (guard.isClosed()) return;
     res.status(500).json({ error: err instanceof Error ? err.message : 'Example extraction failed.' });
+  }
+});
+
+visualRouter.post('/visual/spoken-text', async (req, res) => {
+  if (!hasValidApiKey()) {
+    res.status(500).json({ error: 'GEMINI_API_KEY is not configured in .env.' });
+    return;
+  }
+  const body = (req.body ?? {}) as Partial<SpokenTextRequest>;
+  if (typeof body.text !== 'string' || !body.text.trim()) {
+    res.status(400).json({ error: 'The spoken text is required.' });
+    return;
+  }
+  const startedAt = Date.now();
+  const guard = createRequestAbortGuard(req, res);
+  try {
+    const text = await writeSpokenText(body as SpokenTextRequest, guard.signal);
+    if (guard.isClosed()) return;
+    res.json({ text: text ?? undefined, latencyMs: Date.now() - startedAt } satisfies SpokenTextResponse);
+  } catch (err) {
+    if (guard.isClosed()) return;
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Formatting the spoken text failed.' });
   }
 });
 

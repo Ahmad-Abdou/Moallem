@@ -8,6 +8,7 @@ import {
   type VisualBoardScene,
 } from '../shared/types';
 import { MarkdownView } from './MarkdownView';
+import { spokenNumbersToDigits } from '../shared/spokenNumbers';
 import { AttentionChips } from '../board/VisualBoard';
 import { Icon } from './Icon';
 
@@ -328,7 +329,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   <span className="bubble-author">Tutor</span>
                   <span className="source-badge badge-voice">Voice · live</span>
                 </div>
-                <div className="bubble-content" dir="auto">{liveTeacherTranscript}</div>
+                <div className="bubble-content" dir="auto">{spokenNumbersToDigits(liveTeacherTranscript)}</div>
               </article>
             )}
           </div>

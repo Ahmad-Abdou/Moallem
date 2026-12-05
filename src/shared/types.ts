@@ -971,6 +971,19 @@ export interface ExampleExtractResponse {
   latencyMs: number;
 }
 
+/** What the voice tutor said, to be written for reading (digits, math). */
+export interface SpokenTextRequest {
+  text: string;
+  language?: string;
+}
+
+export interface SpokenTextResponse {
+  /** The text with numbers as digits and spoken math as LaTeX; absent if unchanged or unsafe. */
+  text?: string;
+  error?: string;
+  latencyMs: number;
+}
+
 /** Chat text for an example card (rendered by MarkdownView as a card). */
 export function exampleCardMarkdown(card: Pick<ExampleCard, 'title' | 'body'>): string {
   const title = card.title.replace(/\s+/g, ' ').trim();
