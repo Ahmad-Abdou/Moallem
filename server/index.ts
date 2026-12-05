@@ -6,6 +6,7 @@ import { chatRouter } from './routes/chat';
 import { visualRouter } from './routes/visual';
 import { reasonRouter } from './routes/reason';
 import { imageRouter } from './routes/image';
+import { traceRouter } from './routes/trace';
 import { hasValidApiKey, safeErrorMessage } from './lib/genai';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -20,6 +21,7 @@ app.use('/api', chatRouter);
 app.use('/api', visualRouter);
 app.use('/api', reasonRouter);
 app.use('/api', imageRouter);
+app.use('/api', traceRouter);
 
 // Global JSON / Express error handler (never leaks API keys or tokens)
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

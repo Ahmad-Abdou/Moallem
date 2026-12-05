@@ -130,10 +130,10 @@ const SHORT_QUESTION_PACING =
 /** Spoken characters before a board tool call that count as an introduction. */
 const INTRO_SPOKEN_MIN_CHARS = 60;
 /** While a voice board is being made, the first spoken bridge comes after this much quiet … */
-const PREP_FIRST_BRIDGE_MS = 2500;
+const PREP_FIRST_BRIDGE_MS = 9000;
 /** … the next ones after this much more quiet, at most PREP_MAX_BRIDGES in all. */
-const PREP_NEXT_BRIDGE_MS = 7000;
-const PREP_MAX_BRIDGES = 3;
+const PREP_NEXT_BRIDGE_MS = 12000;
+const PREP_MAX_BRIDGES = 2;
 /** A pause in the tutor's voice this long (the student quiet meanwhile) is logged. */
 const SILENT_GAP_LOG_MS = 3000;
 
@@ -572,6 +572,11 @@ export class SyncOrchestrator {
   private boardReviews = new Map<string, Promise<void>>();
   /** Layout problems measured on each new board before its review (overlaps, cut-off parts). */
   private measuredLayoutIssues = new Map<string, number>();
+  /** Sync Trace entries waiting to be written to the server log. */
+  private traceOut: Pick<SyncEventLogItem, 'timestamp' | 'lane' | 'label' | 'detail'>[] = [];
+  private traceTimer?: ReturnType<typeof setTimeout>;
+  /** Tells this page's lines apart in the server log. */
+  private readonly tracePage = makeId('page');
   /** Keeps the tutor talking while a voice board is being made. */
   private prepBridgeTimer?: ReturnType<typeof setInterval>;
   /** When the tutor's audio last finished playing (0 once it speaks again). */
@@ -886,6 +891,7 @@ export class SyncOrchestrator {
         this.patch({ liveStudentTranscript: partial });
       },
       onStudentTurnFinalized: (text) => {
+        this.queueTrace({ timestamp: Date.now(), lane: 'voice', label: 'Student said', detail: text });
         this.hasStudentSpokenInSession = true;
         this.walkthrough.cancel('student spoke');
         this.applyStudentLanguagePolicy(text, 'voice_final');
@@ -943,6 +949,7 @@ export class SyncOrchestrator {
         this.flushPendingSilentBoardSync();
       },
       onTeacherTurnFinalized: (text) => {
+        this.queueTrace({ timestamp: Date.now(), lane: 'voice', label: 'Tutor said', detail: text });
         if (
           this.snapshot.languagePreference === 'auto' &&
           !this.snapshot.lockedLanguage &&
@@ -1156,6 +1163,28 @@ export class SyncOrchestrator {
     };
     const nextLog = [...this.snapshot.syncLog.slice(-79), item];
     this.patch({ syncLog: nextLog });
+    this.queueTrace(item);
+  }
+
+  /**
+   * Mirrors the Sync Trace to the server (logs/sync-trace.log), so a lesson's
+   * timings can be read after it — batched, best effort.
+   */
+  private queueTrace(item: Pick<SyncEventLogItem, 'timestamp' | 'lane' | 'label' | 'detail'>) {
+    this.traceOut.push(item);
+    if (this.traceTimer === undefined) this.traceTimer = setTimeout(() => this.flushTrace(), 1500);
+  }
+
+  private flushTrace() {
+    this.traceTimer = undefined;
+    const entries = this.traceOut.splice(0);
+    if (!entries.length || typeof fetch === 'undefined') return;
+    void fetch('/api/trace', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page: this.tracePage, entries }),
+      keepalive: true,
+    }).catch(() => undefined);
   }
 
   private getAllBoardsSummary() {
@@ -3447,11 +3476,11 @@ export class SyncOrchestrator {
   }
 
   /**
-   * A voice board takes a while (drawing, then the check). The tutor gives an
-   * introduction meanwhile; if the board still is not ready when it falls
-   * quiet, it is asked to keep the student with it: say it is drawing, add one
-   * relevant detail, then what to look for. Never a question (the student's
-   * answer would cut the walkthrough short), never the board's parts.
+   * A voice board takes a while (drawing, then the check). The tutor only says
+   * it is drawing — the explanation waits for the drawing. If the wait gets
+   * long, it says one short reassuring sentence (at most twice). Never the
+   * topic, never a question (the student's answer would cut the walkthrough
+   * short); the board itself shows the progress.
    */
   private startPrepBridge(sceneId: string, topic: string) {
     this.stopPrepBridge();
@@ -3489,15 +3518,14 @@ export class SyncOrchestrator {
       bridges += 1;
       quietSince = now;
       const langGuard = this.getLanguageGuardNote();
+      // Only reassurance: the explanation itself waits for the drawing.
       const ask =
         bridges === 1
-          ? `[The drawing for "${topic}" is still being prepared and appears in a few seconds. Do not leave the student in silence: in one short sentence tell them you are drawing it for them right now, then add ONE short, interesting real-life detail about "${topic}" that the drawing will help with (two sentences at most).`
-          : bridges === 2
-            ? `[The drawing is almost ready. In one or two short sentences, tell the student the ONE thing to look for when it appears, without explaining it yet.`
-            : `[Still finishing the drawing. Say one short, warm sentence that it is nearly there.`;
+          ? `[The drawing is still being made and checked. Say ONE short, warm sentence that you are still drawing it and want it to be exactly right (for example: "Still drawing, I want it to be just right."). Nothing about "${topic}" itself.`
+          : `[Say ONE short sentence that the drawing is almost ready. Nothing about the topic itself.`;
       this.pushLog('voice', 'Talking while the board is drawn', `bridge ${bridges}, ${Math.round((now - prep.startedAt) / 1000)}s in (${prep.stage})`);
       this.liveSession.sendUserText(
-        `${ask} Do not describe or explain the drawing's parts yet, do not greet, and do not ask a question. ${langGuard}]`,
+        `${ask} Do not explain anything yet, do not greet, and do not ask a question. ${langGuard}]`,
       );
     }, 400);
   }
@@ -3738,11 +3766,12 @@ export class SyncOrchestrator {
   ): { response: Record<string, unknown>; scheduling: FunctionResponseScheduling } {
     const introAlreadySpoken = this.liveSession.getTranscriptLength() > INTRO_SPOKEN_MIN_CHARS;
     const walkthroughNote =
-      'The board is being prepared off-screen and will be revealed part by part: you will receive [Board walkthrough] prompts, one per part, and each part is drawn exactly as you explain it.';
+      'The board is being drawn and checked off-screen (often 10–30 s; the student sees its progress). It is then revealed part by part: you will receive [Board walkthrough] prompts, one per part, and each part is drawn exactly as you explain it.';
+    // The explanation belongs WITH the drawing: before it, only say it is coming.
     const instruction = introAlreadySpoken
-      ? `${walkthroughNote} You already introduced the topic: do not explain the board yet. If you are asked to say something while it is being drawn, keep it to one or two sentences. ${langGuard}`
-      : `${walkthroughNote} While it is being drawn, give the student a warm 2–3 sentence introduction NOW: what "${topic}" is in plain everyday words, and why it matters (one real-life example). Do not explain the board parts yet and do not mention a drawing. Do not ask a question. ${langGuard}`;
-    if (!introAlreadySpoken) this.pushLog('voice', 'Asking tutor for intro', 'while the board is drawn');
+      ? `${walkthroughNote} Stop explaining now: the rest of the explanation comes with the drawing. ${langGuard}`
+      : `${walkthroughNote} Say only ONE short, warm sentence now that you are drawing it for the student (for example: "Let me draw this for you, one moment."), then stop. Do NOT explain "${topic}" yet, give no example and ask no question: the explanation comes with the drawing. ${langGuard}`;
+    if (!introAlreadySpoken) this.pushLog('voice', 'Asking tutor to say it is drawing', 'no explanation before the drawing');
     return {
       response: { ok: true, status: 'preparing_board', topic, mode, instruction },
       scheduling: introAlreadySpoken
