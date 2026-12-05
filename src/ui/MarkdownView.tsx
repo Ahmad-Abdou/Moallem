@@ -13,7 +13,8 @@ type Block =
   | { type: 'quote'; lines: string[] }
   | { type: 'ul'; items: string[] }
   | { type: 'ol'; items: string[] }
-  | { type: 'paragraph'; text: string };
+  | { type: 'paragraph'; text: string }
+  | { type: 'example'; title: string; body: string };
 
 function renderKatexHtml(latex: string, displayMode: boolean): string {
   try {
@@ -36,6 +37,23 @@ function parseBlocks(raw: string): Block[] {
 
   while (i < lines.length) {
     const line = lines[i];
+
+    // Example card  :::example Title … :::  (may hold math, code and lists)
+    const exampleMatch = line.match(/^\s*:::\s*example\b[:\s-]*(.*)$/i);
+    if (exampleMatch) {
+      const bodyLines: string[] = [];
+      let inFence = false;
+      i++;
+      while (i < lines.length) {
+        if (/^\s*```/.test(lines[i])) inFence = !inFence;
+        if (!inFence && /^\s*:::\s*$/.test(lines[i])) break;
+        bodyLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++; // consume closing :::
+      blocks.push({ type: 'example', title: exampleMatch[1].trim(), body: bodyLines.join('\n') });
+      continue;
+    }
 
     // Fenced code block ```lang
     const fenceMatch = line.match(/^```([a-zA-Z0-9_+-]*)\s*$/);
@@ -147,6 +165,7 @@ function parseBlocks(raw: string): Block[] {
       if (
         !curTrim ||
         /^```/.test(cur) ||
+        /^:::/.test(curTrim) ||
         curTrim.startsWith('$$') ||
         curTrim.startsWith('\\[') ||
         /^(#{1,4})\s+/.test(cur) ||
@@ -333,6 +352,21 @@ export const MarkdownView: React.FC<MarkdownViewProps> = React.memo(({ content, 
                 ))}
               </ol>
             );
+          case 'example': {
+            const rtl = /[؀-ۿ]/.test(block.title + block.body);
+            return (
+              <section key={key} className="md-example" dir={rtl ? 'rtl' : 'auto'}>
+                <header className="md-example-head">
+                  <span className="md-example-badge" aria-hidden="true">💡</span>
+                  <span className="md-example-kicker">{rtl ? 'مثال' : 'Example'}</span>
+                  {block.title && (
+                    <span className="md-example-title">{renderInline(block.title, `${key}-t`)}</span>
+                  )}
+                </header>
+                <MarkdownView content={block.body} className="md-example-body" />
+              </section>
+            );
+          }
           case 'paragraph':
             return (
               <p key={key} className="md-paragraph" dir="auto">

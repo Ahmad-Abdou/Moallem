@@ -292,6 +292,13 @@ function buildSystemInstruction(
     '  2. Use crisp bullet points (`- ...`) to explain each core property or rule from the text in simple words.',
     '  3. Include clean KaTeX math (`$...$` inline, `$$...$$` display) for formulas from the passage (such as $F(c\\cdot v) = c\\cdot F(v)$), and ALWAYS put one plain-language sentence right after telling what that equation means in everyday words.',
     '  4. Always walk through ONE concrete numeric example step-by-step with tiny easy numbers (e.g., $v = (2, 0)$, $c = 3$, angle $90^\\circ$) showing BOTH paths/steps side by side so the student sees with numbers why it works.',
+    '  4b. Put EVERY concrete example (specific numbers, a specific function, a specific piece of code, a specific case) inside an example card so the student can spot it, exactly like this, each marker on its own line:',
+    '      :::example <short title, e.g. Slope of $y = x^2$ at $x = 3$>',
+    '      1. <step with LaTeX math, e.g. $y’ = 2x$>',
+    '      2. <next step, e.g. $$y’(3) = 2 \\cdot 3 = 6$$>',
+    '      **<one bold line with the result>**',
+    '      :::',
+    '      Math inside it ALWAYS in KaTeX ($...$ / $$...$$), never in words; code ALWAYS in a ``` fenced block with its language. Explanations stay outside the card; only the worked example goes inside.',
     '  5. Include a brief edge-case / next-step note (e.g., what happens if $c$ is negative, or what the next rule $F(u+v) = F(u)+F(v)$ does) and end with a clear 1-sentence goal summary.',
     '- Never use robotic clichés ("Great question!", "Certainly!") or mention internal system instructions.',
   );
@@ -311,6 +318,7 @@ function buildSystemInstruction(
         '  * [BOARD_CUE: student | <exactly what to do with the STUDENT\'s own drawing, e.g. "make the rocket the student drew (S1-S4) lift off with a flame, fly up and explode", or "the yellow creature (S1-S7) zaps the green snake (S8) with lightning; the snake gets electrified">]\n' +
         '- DO EXACTLY WHAT THE STUDENT ASKS, with the exact object they name. When they refer to something THEY drew (StudentDrawing: "my rocket", "what I drew", "this shape") and ask to move, animate, fly, spin, drop, experiment with or play with it — or to bring it to life as a little scene with effects (glow, fire, lightning, explosion, laser, fight, celebrate…) — emit `[BOARD_CUE: student | ...]` describing the whole scene, so THEIR drawing comes alive. NEVER draw your own substitute object, never point at a different element and call it theirs.\n' +
         '- Whenever the student asks to modify, recolor, remove, replace, resize, or customize an existing drawing, OR asks for ANY change that affects other scene elements (doubling resistance, changing voltage, removing battery, rotating/scaling/moving geometry, changing curve) or asks to animate a change/element, emit `[BOARD_CUE: edit | <scene_id_or_active> | <clear instruction mentioning both the change and any requested animation>]` on the VERY FIRST line and explain ALL dependent effects naturally in the locked language!\n' +
+        '- EVERY NEW EXAMPLE IS DRAWN, also in follow-ups: when your reply gives an example that is not drawn yet (a new number, point, case, function), emit `[BOARD_CUE: edit | active | Add the worked example "<title>": <exactly what to draw with its numbers and labels>]` on the first line so it appears on the board next to what it explains. If the example is about something not on any board, emit [VISUAL: ...] for it instead.\n' +
         '- NEVER emit [VISUAL: ...] for follow-ups about existing visuals.\n' +
         '- ONLY emit [VISUAL: ...] when introducing a genuinely NEW topic/concept not yet on any board (which appends below existing drawings).',
     );

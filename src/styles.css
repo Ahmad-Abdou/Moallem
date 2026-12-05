@@ -1015,6 +1015,54 @@ body,
   gap: 4px;
 }
 
+/* A worked example: set apart from the explanation so it is easy to spot. */
+.md-example {
+  margin: 10px 0;
+  border: 1px solid var(--amber-border);
+  border-inline-start: 4px solid var(--amber);
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  padding: 8px 12px 10px;
+}
+
+.md-example-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.md-example-badge {
+  font-size: 0.95em;
+}
+
+.md-example-kicker {
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.md-example-title {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.md-example-body .md-math-block {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.14);
+  overflow-x: auto;
+}
+
+.md-example-body .md-paragraph:last-child,
+.md-example-body .md-list:last-child {
+  margin-bottom: 0;
+}
+
 .md-quote {
   border-inline-start: 3px solid var(--sky);
   padding: 4px 10px;

@@ -47,6 +47,8 @@ import { chooseVisualMode } from '../../src/shared/visualMode';
 import { applyWhiteboardEditOps } from '../lib/whiteboardEditor';
 import { auditWhiteboardScene, patchChalkScene } from '../lib/boardCheck';
 import { planStudentMotion } from '../lib/studentMotion';
+import { extractSpokenExample } from '../lib/exampleExtract';
+import type { ExampleExtractRequest, ExampleExtractResponse } from '../../src/shared/types';
 
 export const visualRouter = Router();
 
@@ -935,6 +937,28 @@ visualRouter.post('/visual/student-motion', async (req, res) => {
   } catch (err) {
     if (guard.isClosed()) return;
     res.status(500).json({ error: err instanceof Error ? err.message : 'Motion planning failed.' });
+  }
+});
+
+visualRouter.post('/visual/example', async (req, res) => {
+  if (!hasValidApiKey()) {
+    res.status(500).json({ error: 'GEMINI_API_KEY is not configured in .env.' });
+    return;
+  }
+  const body = (req.body ?? {}) as Partial<ExampleExtractRequest>;
+  if (typeof body.spoken !== 'string' || !body.spoken.trim()) {
+    res.status(400).json({ error: 'What the tutor said is required.' });
+    return;
+  }
+  const startedAt = Date.now();
+  const guard = createRequestAbortGuard(req, res);
+  try {
+    const example = await extractSpokenExample(body as ExampleExtractRequest, guard.signal);
+    if (guard.isClosed()) return;
+    res.json({ example, latencyMs: Date.now() - startedAt } satisfies ExampleExtractResponse);
+  } catch (err) {
+    if (guard.isClosed()) return;
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Example extraction failed.' });
   }
 });
 

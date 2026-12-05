@@ -155,6 +155,42 @@ export const LIVE_TUTOR_TOOLS: FunctionDeclaration[] = [
     },
   },
   {
+    name: 'show_example',
+    description:
+      'Call this EVERY time you give a concrete example (specific numbers, a specific function or formula, a specific piece of code, a specific case worked through) — including in follow-up answers. It does two things: (1) puts the example in the chat as a clearly marked example card, written properly (math as LaTeX, code in a code block, numbered steps), and (2) draws it on the board (added onto the current board, or a new board if it is about something else). Never only SAY an example. Call it right before you start talking through the example, then explain it aloud while it appears.',
+    behavior: Behavior.NON_BLOCKING,
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: {
+          type: Type.STRING,
+          description: 'Short title in the student’s language, e.g. "ميل المماس لـ y = x² عند x = 3".',
+        },
+        body: {
+          type: Type.STRING,
+          description:
+            'The example written for READING, in the student’s language, as short markdown: math ALWAYS in LaTeX ($y = x^2$ inline, $$y’(3) = 2\\cdot 3 = 6$$ on its own line), code ALWAYS in a ``` fenced block with the language, steps as a numbered list, then one bold line with the result. Never write math in words ("x squared", "إكس تربيع").',
+        },
+        draw: {
+          type: Type.STRING,
+          description:
+            'What to draw for this example, in English, with the exact numbers: objects, curves, points, lines, labels and what to highlight (e.g. "Parabola y = x^2, point (3, 9), tangent at x = 3 with slope 6 labelled, rise/run triangle 1 → 6").',
+        },
+        board: {
+          type: Type.STRING,
+          enum: ['current', 'new', 'none'],
+          description:
+            '"current" (default): add it onto the board already shown. "new": it is about something not on any board, draw a new board. "none": only for code or text examples that have nothing to draw.',
+        },
+        scene_id: {
+          type: Type.STRING,
+          description: 'Optional scene_id from AllBoards when the example belongs on an earlier board.',
+        },
+      },
+      required: ['title', 'body', 'draw'],
+    },
+  },
+  {
     name: 'spotlight_element',
     description:
       'Calmly point the canvas laser spotlight onto an exact element on the board (using an exact element_id from BoardManifest.elements or AllBoards). Hold steady for at least 4–5 seconds per element so the student can read it; NEVER switch rapidly.',

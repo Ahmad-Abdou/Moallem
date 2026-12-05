@@ -59,6 +59,10 @@ import {
   type WhiteboardVisualScene,
   type BoardAttention,
   type BoardAttentionItem,
+  type ExampleCard,
+  type ExampleExtractRequest,
+  type ExampleExtractResponse,
+  exampleCardMarkdown,
 } from '../shared/types';
 import { TranscriptWatcher } from './transcriptWatcher';
 import { VoiceSyncConductor } from './VoiceSyncConductor';
@@ -133,6 +137,40 @@ const SPEECH_SYNCED_TOOLS = new Set([
   'edit_visual_board',
   'animate_student_drawing',
 ]);
+
+/** Tools that draw or change something on a board. */
+const BOARD_CHANGING_TOOLS = new Set([
+  'create_visual_board',
+  'animate_visual',
+  'add_to_current_board',
+  'edit_visual_board',
+  'set_simulation_param',
+  'animate_student_drawing',
+  'show_example',
+]);
+
+const EXAMPLE_CUE_RE =
+  /(\b(for example|for instance|e\.g\.|suppose|let'?s say|say we have|imagine we have|take the|if we pick|if we choose|plug in)\b|مثلا|مثلاً|مثال|نفترض|لنفترض|افترض|على سبيل المثال|خلينا نقول|لو أخذنا|لو اخترنا|إذا اخترنا|إذا أخذنا|تخيل)/i;
+const SPOKEN_MATH_RE =
+  /(\d|squared|cubed|times|plus|minus|divided|equals|تربيع|تكعيب|يساوي|تساوي|ضرب|زائد|ناقص|إكس|واي)/i;
+
+/** Plain text for places that do not render LaTeX (board titles). */
+function plainMath(s: string): string {
+  return s
+    .replace(/\\cdot|\\times/g, '·')
+    .replace(/\^\{?2\}?/g, '²')
+    .replace(/\^\{?3\}?/g, '³')
+    .replace(/\\(left|right)/g, '')
+    .replace(/[$\\{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Cheap check before asking the model: does this spoken turn hold a concrete example? */
+function looksLikeSpokenExample(text: string): boolean {
+  if (text.length < 60) return false;
+  return EXAMPLE_CUE_RE.test(text) && SPOKEN_MATH_RE.test(text);
+}
 
 export interface OrchestratorSnapshot {
   scenes: VisualBoardScene[];
@@ -513,6 +551,12 @@ export class SyncOrchestrator {
   private interactionModel?: ChatModelId;
   private pendingVoiceSceneId?: string;
   private lastVoiceAssistantMsgId?: string;
+  /** When the current tutor voice turn started (for "did it show this turn?"). */
+  private teacherTurnStartedAt = 0;
+  /** Last time the tutor drew/changed something on a board, or showed an example. */
+  private lastBoardToolAt = 0;
+  private lastExampleShownAt = 0;
+  private exampleAbort?: AbortController;
   private studentLanguageHint: string | null = null;
   private pendingVoiceLanguageCandidate: LockedLanguage | null = null;
   private hasStudentSpokenInSession = false;
@@ -838,6 +882,7 @@ export class SyncOrchestrator {
         });
       },
       onTeacherTurnStart: () => {
+        this.teacherTurnStartedAt = Date.now();
         this.clearSilentToolWatchdog();
         this.transcriptWatcher.onTeacherSpeechStart();
         this.voiceSyncConductor.onAudioTurnStarted();
@@ -914,6 +959,7 @@ export class SyncOrchestrator {
           liveTeacherTranscript: '',
           messages: [...this.snapshot.messages, msg],
         });
+        void this.captureSpokenExample(text);
       },
       onInterrupted: (source) => {
         this.clearSilentToolWatchdog();
@@ -1569,6 +1615,121 @@ export class SyncOrchestrator {
   }
 
   // ---------------------------------------------------------------------------
+  // Worked examples: always written properly in the chat AND drawn
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Puts an example in the chat as an example card and draws it: onto the board
+   * it belongs to, or as a new board. Returns where it was drawn.
+   */
+  private presentExample(
+    card: ExampleCard,
+    opts: { board: 'current' | 'new' | 'none'; sceneId?: string },
+  ): 'none' | 'current_board' | 'new_board' {
+    this.lastExampleShownAt = Date.now();
+    const cardMsgId = makeId('msg');
+    const cardMsg: ChatMessage = {
+      id: cardMsgId,
+      role: 'assistant',
+      source: 'voice',
+      model: LIVE_MODEL,
+      text: exampleCardMarkdown(card),
+      createdAt: Date.now(),
+    };
+    this.patch({ messages: [...this.snapshot.messages, cardMsg] });
+    this.pushLog('board', 'Example shown', card.title);
+    if (opts.board === 'none') return 'none';
+
+    const target = opts.sceneId
+      ? this.snapshot.scenes.find((sc) => sc.id === opts.sceneId)
+      : this.snapshot.activeScene;
+    const editable = target && (target.kind === 'whiteboard' || target.kind === 'chalk_scene');
+    const plainSteps = card.body.replace(/```[\s\S]*?```/g, '(code)').slice(0, 900);
+    // Board titles are not LaTeX-rendered: "$y = x^2$" → "y = x²".
+    const boardTitle = plainMath(card.title) || 'Example';
+
+    if (opts.board === 'current' && editable) {
+      const instruction =
+        `Add this worked example onto the board as a new, clearly labelled part titled "${boardTitle}". ` +
+        `Keep everything already drawn; put it in free space next to what it explains, with its exact numbers visible. ` +
+        `Draw: ${card.draw}\n` +
+        `The full worked steps are already written in the chat, so do NOT copy the step list onto the board: show the drawing with its numbers plus at most ONE short result label (e.g. "slope = 2"). ` +
+        `For reference, the steps: ${plainSteps}`;
+      void this.editVisualBoard(instruction, target.id).then((scene) => {
+        if (scene) this.linkMessageToScene(cardMsgId, scene.id);
+      });
+      return 'current_board';
+    }
+
+    const prompt = `Worked example: ${card.draw}\nShow these exact numbers and steps, labelled:\n${plainSteps}`;
+    const mode = chooseVisualMode(this.snapshot.preferredVisualMode, undefined, boardTitle, prompt);
+    void this.requestVisual(boardTitle, prompt, mode, 'live', cardMsgId).then((scene) => {
+      if (scene && this.snapshot.liveStatus === 'connected') {
+        this.sendSilentBoardSync(
+          `The example "${card.title}" is now drawn on its own board. Reference these exact IDs when pointing at it.`,
+        );
+      }
+    });
+    return 'new_board';
+  }
+
+  private linkMessageToScene(messageId: string, sceneId: string) {
+    if (!this.snapshot.messages.some((m) => m.id === messageId)) return;
+    this.updateMessage(messageId, { visualSceneId: sceneId });
+  }
+
+  /**
+   * Safety net: the tutor gave an example aloud without show_example. Write it
+   * up as an example card and, unless the board already changed in that turn,
+   * draw it too. Spoken math ("x squared") becomes LaTeX here.
+   */
+  private async captureSpokenExample(spoken: string) {
+    const text = spoken.trim();
+    if (!looksLikeSpokenExample(text)) return;
+    // The walkthrough draws each part's own example as it is spoken.
+    if (this.walkthrough.isActive()) return;
+    const turnStart = this.teacherTurnStartedAt - 3000;
+    if (this.lastExampleShownAt >= turnStart) return;
+    const boardAlreadyChanged = this.lastBoardToolAt >= turnStart;
+
+    this.exampleAbort?.abort();
+    const abort = new AbortController();
+    this.exampleAbort = abort;
+    const active = this.snapshot.activeScene;
+    const body: ExampleExtractRequest = {
+      spoken: text,
+      language: this.snapshot.lockedLanguage ?? this.studentLanguageHint ?? undefined,
+      activeBoardTitle: active?.title,
+      boardFacts: active ? describeBoardForTutor(active) || undefined : undefined,
+    };
+    try {
+      const res = await fetch('/api/visual/example', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: abort.signal,
+      });
+      const data = (await res.json().catch(() => ({}))) as ExampleExtractResponse;
+      if (abort.signal.aborted || !data.example) return;
+      // The tutor may have shown it itself meanwhile.
+      if (this.lastExampleShownAt >= turnStart) return;
+      const card = data.example;
+      const where = this.presentExample(card, {
+        board: boardAlreadyChanged ? 'none' : card.onCurrentBoard && active ? 'current' : 'new',
+      });
+      if (where !== 'none') {
+        this.sendSilentBoardSync(
+          `[The example you just gave ("${card.title}") is now written in the chat and drawn on the board. Next time call show_example yourself when you give an example.]`,
+        );
+      }
+    } catch (err) {
+      if (!abort.signal.aborted) this.pushLog('board', 'Example capture failed', String(err));
+    } finally {
+      if (this.exampleAbort === abort) this.exampleAbort = undefined;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Live Tool Execution (Non-blocking)
   // ---------------------------------------------------------------------------
 
@@ -1578,6 +1739,7 @@ export class SyncOrchestrator {
   ): Promise<{ response: Record<string, unknown>; scheduling: FunctionResponseScheduling }> {
     this.pushLog('voice', `Tool: ${name}`, JSON.stringify(args).slice(0, 110));
     const langGuard = this.getLanguageGuardNote();
+    if (BOARD_CHANGING_TOOLS.has(name)) this.lastBoardToolAt = Date.now();
 
     if (name === 'set_board_step' && this.walkthrough.isActive()) {
       // The walkthrough owns step changes while it runs.
@@ -1735,6 +1897,33 @@ export class SyncOrchestrator {
             addedLayerId: layerId,
             manifest: this.getCurrentManifest(updatedScene.id),
             instruction: `Added "${label}" onto the active drawing. ${langGuard} Explain aloud in short, plain everyday words with a simple concrete example how this answers the student's question.`,
+          },
+          scheduling: FunctionResponseScheduling.WHEN_IDLE,
+        };
+      }
+
+      case 'show_example': {
+        this.transcriptWatcher.markVisualActivity();
+        const title = String(args.title ?? '').trim();
+        const body = String(args.body ?? '').trim();
+        if (!title || !body) {
+          return {
+            response: { error: 'title and body are required: write the example (math in LaTeX, code in a code block).' },
+            scheduling: FunctionResponseScheduling.WHEN_IDLE,
+          };
+        }
+        const board = args.board === 'none' || args.board === 'new' ? args.board : 'current';
+        const sceneId = typeof args.scene_id === 'string' && args.scene_id.trim() ? args.scene_id.trim() : undefined;
+        const shown = this.presentExample(
+          { title, body, draw: String(args.draw ?? '').trim() || title, onCurrentBoard: board === 'current' },
+          { board, sceneId },
+        );
+        this.armSilentToolWatchdog(name);
+        return {
+          response: {
+            ok: true,
+            status: shown === 'none' ? 'example_card_in_chat' : `example_card_in_chat_and_${shown}`,
+            instruction: `The example is now in the chat as an example card${shown === 'none' ? '' : shown === 'new_board' ? ' and a new board is being drawn for it' : ' and is being drawn on the board'}. ${langGuard} Talk it through aloud now, step by step, in plain spoken words (do not read LaTeX symbols).`,
           },
           scheduling: FunctionResponseScheduling.WHEN_IDLE,
         };

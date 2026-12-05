@@ -897,6 +897,41 @@ export interface ChatMessage {
   modelText?: string;
 }
 
+/**
+ * A worked example the tutor gave, written properly for reading (math in
+ * LaTeX, code in fences, numbered steps) and drawn on the board.
+ */
+export interface ExampleCard {
+  title: string;
+  /** Markdown: `$…$` / `$$…$$` math, ``` fenced code, numbered steps. */
+  body: string;
+  /** What to draw for it: the exact objects, numbers and marks. */
+  draw: string;
+  /** True when it belongs on the board that is already shown. */
+  onCurrentBoard: boolean;
+}
+
+export interface ExampleExtractRequest {
+  /** What the tutor said aloud. */
+  spoken: string;
+  language?: string;
+  activeBoardTitle?: string;
+  boardFacts?: string;
+}
+
+export interface ExampleExtractResponse {
+  example?: ExampleCard | null;
+  error?: string;
+  latencyMs: number;
+}
+
+/** Chat text for an example card (rendered by MarkdownView as a card). */
+export function exampleCardMarkdown(card: Pick<ExampleCard, 'title' | 'body'>): string {
+  const title = card.title.replace(/\s+/g, ' ').trim();
+  const body = card.body.replace(/^:::.*$/gm, '').trim();
+  return `:::example ${title}\n${body}\n:::`;
+}
+
 export interface HealthResponse {
   ok: boolean;
   hasKey: boolean;
