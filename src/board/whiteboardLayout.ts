@@ -16,6 +16,7 @@
  */
 import type { BoardDrawCommand, WhiteboardVisualScene } from '../shared/types';
 import { latexToUnicode } from './latexText';
+import { matrixGeometry } from './matrixGeometry';
 
 interface Box {
   x: number;
@@ -94,23 +95,21 @@ function clampBox(box: Box, W: number, H: number): Box {
   };
 }
 
-/** Nearest position (spiral search) where `box` fits inside the board without overlaps. */
-function findFreeSpot(box: Box, placed: Box[], W: number, H: number): Box {
+/**
+ * Nearest position (spiral search) where `box` fits inside the board without
+ * overlaps. Labels try vertical moves first (they stay beside what they name);
+ * matrices try sideways moves first (A × B = C must stay one row).
+ */
+function findFreeSpot(box: Box, placed: Box[], W: number, H: number, prefer: 'vertical' | 'horizontal' = 'vertical'): Box {
   const start = clampBox(box, W, H);
   if (!placed.some((p) => overlaps(start, p))) return start;
-  for (let ring = 1; ring <= SEARCH_RINGS; ring++) {
+  const rings = prefer === 'horizontal' ? SEARCH_RINGS * 2 : SEARCH_RINGS;
+  for (let ring = 1; ring <= rings; ring++) {
     const d = ring * SEARCH_STEP;
-    // Vertical moves first: they keep a label beside the thing it names.
-    const candidates: Array<[number, number]> = [
-      [0, d],
-      [0, -d],
-      [d, 0],
-      [-d, 0],
-      [d, d],
-      [-d, d],
-      [d, -d],
-      [-d, -d],
-    ];
+    const candidates: Array<[number, number]> =
+      prefer === 'horizontal'
+        ? [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]]
+        : [[0, d], [0, -d], [d, 0], [-d, 0], [d, d], [-d, d], [d, -d], [-d, -d]];
     for (const [dx, dy] of candidates) {
       const cand = { ...start, x: start.x + dx, y: start.y + dy };
       if (cand.x < MARGIN || cand.y < MARGIN) continue;
@@ -119,6 +118,49 @@ function findFreeSpot(box: Box, placed: Box[], W: number, H: number): Box {
     }
   }
   return start;
+}
+
+const MATRIX_ROW_TOLERANCE = 40;
+const MATRIX_GAP = 28;
+
+/**
+ * Matrices on one line (tops within 40 px) form an equation row — A × B = C —
+ * and are laid out left to right with a fixed gap, centred on one line, and
+ * shifted left as a whole if the row would run off the board. The director's
+ * x values only give the order: it cannot know how wide a rendered matrix is.
+ */
+function matrixRowPositions(scene: WhiteboardVisualScene, W: number): Map<string, { x: number; y: number }> {
+  const items: Array<{ id: string; x: number; y: number; w: number; h: number }> = [];
+  for (const layer of scene.layers) {
+    for (const c of layer.commands) {
+      if (c.op !== 'matrix') continue;
+      const g = matrixGeometry(c);
+      items.push({ id: c.id, x: c.x, y: c.y, w: g.w, h: g.h });
+    }
+  }
+  const out = new Map<string, { x: number; y: number }>();
+  if (items.length < 2) return out;
+  const rows: Array<typeof items> = [];
+  for (const it of [...items].sort((a, b) => a.y - b.y)) {
+    const row = rows.find((rw) => Math.abs(rw[0].y - it.y) <= MATRIX_ROW_TOLERANCE);
+    if (row) row.push(it);
+    else rows.push([it]);
+  }
+  for (const row of rows) {
+    if (row.length < 2) continue;
+    row.sort((a, b) => a.x - b.x);
+    const centreY = Math.max(...row.map((it) => it.y + it.h / 2));
+    let cursor = -Infinity;
+    const placedRow = row.map((it) => {
+      const x = Math.max(it.x, cursor);
+      cursor = x + it.w + MATRIX_GAP;
+      return { id: it.id, x, y: centreY - it.h / 2 };
+    });
+    const overflow = cursor - MATRIX_GAP - (W - MARGIN);
+    const shift = overflow > 0 ? Math.min(overflow, placedRow[0].x - MARGIN) : 0;
+    for (const p of placedRow) out.set(p.id, { x: p.x - shift, y: p.y });
+  }
+  return out;
 }
 
 function measure(ctx: CanvasRenderingContext2D, font: string, text: string): number {
@@ -138,6 +180,7 @@ export function computeWhiteboardLabelLayout(
 
   const out = new Map<string, LabelOverride>();
   const placed: Box[] = [];
+  const matrixRows = matrixRowPositions(scene, W);
   ctx.save();
 
   // Shape nodes never move, so every label avoids all of them — including the
@@ -192,6 +235,10 @@ export function computeWhiteboardLabelLayout(
             box = findFreeSpot(box, [...placed, ...blockers], W, H);
           }
         }
+        // Never on top of an earlier array, matrix or formula.
+        if (placed.some((p) => overlaps(box, p))) {
+          box = findFreeSpot(box, [...placed, ...blockingShapes(box, shapes)], W, H);
+        }
         const changed =
           box.x !== cmd.x || box.y !== cmd.y || cellW !== (cmd.cellW ?? 52);
         if (changed) {
@@ -202,6 +249,31 @@ export function computeWhiteboardLabelLayout(
           });
         }
         placed.push(box);
+      } else if (cmd.op === 'matrix') {
+        let g = matrixGeometry(cmd);
+        let cellW = g.cellW;
+        let cellH = g.cellH;
+        const maxW = W - 2 * MARGIN;
+        if (g.w > maxW) {
+          cellW = Math.max(26, (maxW - (g.w - g.nCols * g.cellW)) / g.nCols);
+          cellH = Math.max(24, cellH * (cellW / g.cellW));
+          g = matrixGeometry({ ...cmd, cellW, cellH });
+        }
+        // Brackets reach 3 px above and below the grid.
+        const row = matrixRows.get(cmd.id);
+        const want = { x: row?.x ?? cmd.x, y: (row?.y ?? cmd.y) - 4, w: g.w, h: g.h + 8 };
+        // A matrix in an equation row stays in its row (moving one alone would
+        // break "A × B = C"); a single matrix moves to free space.
+        const spot = row
+          ? clampBox(want, W, H)
+          : findFreeSpot(want, [...placed, ...blockingShapes(want, shapes)], W, H, 'horizontal');
+        const nx = spot.x;
+        const ny = spot.y + 4;
+        const resized = cellW !== matrixGeometry(cmd).cellW;
+        if (Math.abs(nx - cmd.x) > 0.5 || Math.abs(ny - cmd.y) > 0.5 || resized) {
+          out.set(cmd.id, { x: nx, y: ny, ...(resized ? { cellW, cellH } : {}) });
+        }
+        placed.push(spot);
       } else if (cmd.op === 'equation') {
         const textW = measure(ctx, '600 17px Georgia, "Times New Roman", serif', cmd.text);
         const capW = cmd.caption

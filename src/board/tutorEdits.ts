@@ -21,6 +21,7 @@ export const MOVABLE_WHITEBOARD_OPS = new Set<BoardDrawCommand['op']>([
   'axes',
   'shape',
   'array',
+  'matrix',
   'equation',
   'callout',
   'vector',
@@ -43,6 +44,7 @@ export function applyTutorEdit<T extends BoardDrawCommand>(cmd: T, edit: TutorEd
       case 'axes':
       case 'shape':
       case 'array':
+      case 'matrix':
       case 'equation':
       case 'callout':
         c.x += dx;

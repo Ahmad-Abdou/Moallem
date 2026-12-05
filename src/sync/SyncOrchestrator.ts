@@ -70,6 +70,7 @@ import { BoardWalkthrough, type WalkthroughStep } from './BoardWalkthrough';
 import { describeBoardForTutor } from './boardFacts';
 import { studentSketchStore } from './studentSketchStore';
 import { lastWhiteboardHitBoxes } from '../board/DrawCommandEngine';
+import { describeElementBoxes, findLayoutIssues, renderBoardForReview } from '../board/boardReview';
 import {
   BOARD_HOLD_STEP_ID,
   ACTIVE_VISUAL_MODE,
@@ -557,6 +558,8 @@ export class SyncOrchestrator {
   private lastBoardToolAt = 0;
   private lastExampleShownAt = 0;
   private exampleAbort?: AbortController;
+  /** Board reviews in flight, by scene id (the walkthrough can wait for one). */
+  private boardReviews = new Map<string, Promise<void>>();
   private studentLanguageHint: string | null = null;
   private pendingVoiceLanguageCandidate: LockedLanguage | null = null;
   private hasStudentSpokenInSession = false;
@@ -3364,20 +3367,70 @@ export class SyncOrchestrator {
    * inside the triangle) and repairs real errors in place, then tells the tutor
    * so its explanation matches the corrected drawing.
    */
-  private async verifyBoard(sceneId: string) {
-    if (this.verifiedSceneIds.has(sceneId)) return;
+  /**
+   * Reviews a board and repairs it in place. Whiteboards are rendered
+   * off-screen as the student will see them; overlaps / cut-off edges are
+   * measured exactly, and the picture goes to a vision reviewer that checks it
+   * makes sense for the concept (right representation, no meaningless marks,
+   * clean layout, correct numbers). After a repair the board is checked once
+   * more. The returned promise lets the walkthrough wait for the check.
+   */
+  private verifyBoard(sceneId: string, reason: 'new' | 'edit' = 'new'): Promise<void> {
+    if (reason === 'new') {
+      if (this.verifiedSceneIds.has(sceneId)) return this.boardReviews.get(sceneId) ?? Promise.resolve();
+      this.verifiedSceneIds.add(sceneId);
+    }
+    const review = this.runBoardReview(sceneId, 1).finally(() => {
+      if (this.boardReviews.get(sceneId) === review) this.boardReviews.delete(sceneId);
+    });
+    this.boardReviews.set(sceneId, review);
+    return review;
+  }
+
+  /** Waits for a board's review (if one is running), at most `maxMs`. */
+  private async waitForBoardReview(sceneId: string, maxMs: number) {
+    const review = this.boardReviews.get(sceneId);
+    if (!review) return;
+    this.pushLog('board', 'Waiting for the board check before explaining it');
+    await Promise.race([review, new Promise((r) => setTimeout(r, maxMs))]);
+  }
+
+  private async runBoardReview(sceneId: string, round: number): Promise<void> {
     const scene = this.snapshot.scenes.find((s) => s.id === sceneId);
     if (!scene || (scene.kind !== 'whiteboard' && scene.kind !== 'chalk_scene')) return;
-    this.verifiedSceneIds.add(sceneId);
     const contentOf = (s: VisualBoardScene) =>
       s.kind === 'chalk_scene' ? s.elements : s.kind === 'whiteboard' ? s.layers : null;
     const sentContent = contentOf(scene);
-    this.pushLog('board', 'Checking board for errors', scene.title);
+    const params = this.snapshot.paramsBySceneId[sceneId] ?? {};
+    let image: string | undefined;
+    let layoutIssues: string[] = [];
+    let boxes: string[] = [];
+    if (scene.kind === 'whiteboard') {
+      try {
+        const render = renderBoardForReview(scene, params);
+        if (render) {
+          image = render.imageBase64;
+          layoutIssues = findLayoutIssues(render.hitBoxes, scene);
+          boxes = describeElementBoxes(render.hitBoxes);
+        }
+      } catch (err) {
+        this.pushLog('board', 'Board render for review failed', String(err));
+      }
+    }
+    this.pushLog(
+      'board',
+      round === 1 ? 'Checking board (picture + facts)' : 'Re-checking repaired board',
+      `${scene.title}${layoutIssues.length ? ` — ${layoutIssues.length} layout problem(s) measured` : ''}`,
+    );
     try {
       const body: VisualVerifyRequest = {
         scene,
         languageHint: (this.snapshot.lockedLanguage ?? this.studentLanguageHint) ?? undefined,
-        currentParams: this.snapshot.paramsBySceneId[sceneId] ?? {},
+        currentParams: params,
+        ...(image ? { image } : {}),
+        ...(layoutIssues.length ? { layoutIssues } : {}),
+        ...(boxes.length ? { boxes } : {}),
+        round,
       };
       const res = await fetch('/api/visual/verify', {
         method: 'POST',
@@ -3397,7 +3450,7 @@ export class SyncOrchestrator {
         this.pushLog(
           'board',
           issues.length === 0 ? `Board check passed (${data.latencyMs}ms)` : 'Board check: issues not auto-fixed',
-          issues.join('; ').slice(0, 160),
+          issues.join('; ').slice(0, 300),
         );
         return;
       }
@@ -3405,7 +3458,7 @@ export class SyncOrchestrator {
       this.pushLog(
         'board',
         `Board check fixed ${issues.length || data.changedIds?.length} issue(s) (${data.latencyMs}ms)`,
-        issues.join('; ').slice(0, 200),
+        issues.join('; ').slice(0, 300),
       );
       const correction = issues.join('; ') || data.summary || '';
       if (this.walkthrough.isWalking(sceneId)) {
@@ -3414,10 +3467,23 @@ export class SyncOrchestrator {
         this.boardCorrectionNotes.set(sceneId, correction);
       } else {
         this.sendSilentBoardSync(
-          `The board was fact-checked and corrected: ${correction}. When you explain or answer questions, describe the corrected drawing.`,
+          `The board was checked and corrected: ${correction}. When you explain or answer questions, describe the corrected drawing.`,
         );
       }
       this.scheduleBoardSnapshot();
+      // A repair can introduce new problems: look at the repaired board once more.
+      // After the second repair, a third look only if measuring still finds problems.
+      if (current.kind === 'whiteboard') {
+        if (round === 1) {
+          await this.runBoardReview(sceneId, 2);
+        } else if (round === 2) {
+          const repaired = this.snapshot.scenes.find((s) => s.id === sceneId);
+          const render = repaired?.kind === 'whiteboard' ? renderBoardForReview(repaired, params) : null;
+          const left = render ? findLayoutIssues(render.hitBoxes, repaired?.kind === 'whiteboard' ? repaired : undefined) : [];
+          if (left.length > 0) await this.runBoardReview(sceneId, 3);
+          else this.pushLog('board', 'Repaired board measured clean');
+        }
+      }
     } catch (err) {
       this.pushLog('board', 'Board check error', err instanceof Error ? err.message : String(err));
     }
@@ -3497,6 +3563,13 @@ export class SyncOrchestrator {
         scenes: [...this.snapshot.scenes, companion],
         stepBySceneId: { ...this.snapshot.stepBySceneId, [companion.id]: BOARD_HOLD_STEP_ID },
       });
+    }
+    // Explain only a board that passed its check (or after a short wait: fixes
+    // to later parts still land before they are shown).
+    await this.waitForBoardReview(scene.id, 15000);
+    if (this.snapshot.liveStatus !== 'connected' || !this.heldSceneIds.has(scene.id)) {
+      this.releaseHeldScenes([scene.id], 'cancelled');
+      return;
     }
     this.walkthrough.start(companion ? [scene, companion] : [scene]);
   }
@@ -3851,6 +3924,8 @@ export class SyncOrchestrator {
         : '';
       this.sendSilentBoardSync(`Visual edited per student instruction: ${summaryText}.${causalNote}`);
       this.scheduleBoardSnapshot();
+      // An edit can push things on top of each other or off the board: review it too.
+      if (editedScene.kind === 'whiteboard') void this.verifyBoard(editedScene.id, 'edit');
       return editedScene;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

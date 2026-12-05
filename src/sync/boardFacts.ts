@@ -16,6 +16,7 @@ import type {
 import { applyLabelLayout, computeWhiteboardLabelLayout, type LabelOverride } from '../board/whiteboardLayout';
 import { studentSketchStore } from './studentSketchStore';
 import { applyTutorEdit, type TutorEdit } from '../board/tutorEdits';
+import { matrixGeometry } from '../board/matrixGeometry';
 
 const MAX_CHARS = 2600;
 
@@ -71,6 +72,8 @@ function describeWhiteboard(scene: WhiteboardVisualScene): string {
         switch (c.op) {
           case 'array':
             return `${label}${c.id}: row of values [${c.values.join(', ')}]${c.highlightIndices?.length ? ` highlighted ${c.highlightIndices.join(',')}` : ''}`;
+          case 'matrix':
+            return `${label}${c.id}: matrix ${c.name ? `${c.name} = ` : ''}[${c.rows.map((row) => row.join(' ')).join('; ')}] (${c.rows.length}×${Math.max(0, ...c.rows.map((row) => row.length))})${c.highlightRows?.length ? `, rows ${c.highlightRows.map((i) => i + 1).join(',')} highlighted` : ''}${c.highlightCols?.length ? `, columns ${c.highlightCols.map((i) => i + 1).join(',')} highlighted` : ''}${c.highlightCells?.length ? `, cells ${c.highlightCells.map(([i, j]) => `(${i + 1},${j + 1})`).join(' ')} highlighted` : ''}`;
           case 'path':
             return `${label}${c.id}: ${c.closed ? 'closed ' : ''}path ${c.points.map(([x, y]) => `(${r(x)},${r(y)})`).join(' ')}`;
           case 'equation':
@@ -225,6 +228,20 @@ function whiteboardAnchors(scene: WhiteboardVisualScene, edits?: Record<string, 
         const ch = c.cellH ?? 44;
         c.values.forEach((v, i) =>
           out.push({ id: `${c.id}[${i}]`, label: `cell ${i} "${v}" of ${c.label || c.id}`, x: c.x + i * (cw + 6), y: c.y, w: cw, h: ch }),
+        );
+      } else if (c.op === 'matrix') {
+        const g = matrixGeometry(c);
+        c.rows.forEach((row, i) =>
+          row.forEach((v, j) =>
+            out.push({
+              id: `${c.id}[${i},${j}]`,
+              label: `${c.name ?? c.label ?? c.id} row ${i + 1} column ${j + 1} = "${v}"`,
+              x: g.gridX + j * g.cellW,
+              y: g.gridY + i * g.cellH,
+              w: g.cellW,
+              h: g.cellH,
+            }),
+          ),
         );
       } else if (c.op === 'equation' || c.op === 'callout') {
         const w = Math.max(80, c.text.length * 8.5);

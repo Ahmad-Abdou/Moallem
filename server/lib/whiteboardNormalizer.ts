@@ -146,6 +146,80 @@ function sanitizeDataPoint(pt: unknown): [number, number] | null {
   return [x, y];
 }
 
+const MATRIX_WORD_RE = /matri|مصفوف|^mat(\b|[-_ ])/i;
+
+/**
+ * Rows of a matrix the director wrote as an `array`: nested values, or a row
+ * named like a matrix holding 4, 9 or 16 values (2×2, 3×3, 4×4).
+ */
+function arrayAsMatrixRows(obj: Record<string, unknown>): unknown[][] | null {
+  const values = Array.isArray(obj.values) ? obj.values : [];
+  if (values.length > 0 && values.every((v) => Array.isArray(v))) return values as unknown[][];
+  const named = [obj.id, obj.label, obj.name].some((v) => typeof v === 'string' && MATRIX_WORD_RE.test(v));
+  const side = Math.round(Math.sqrt(values.length));
+  if (!named || side < 2 || side * side !== values.length) return null;
+  const rows: unknown[][] = [];
+  for (let r = 0; r < side; r++) rows.push(values.slice(r * side, r * side + side));
+  return rows;
+}
+
+function normalizeMatrix(
+  obj: Record<string, unknown>,
+  id: string,
+  label: string | undefined,
+  drawMs: number | undefined,
+  width: number,
+  height: number,
+): BoardDrawCommand | null {
+  const rawRows = Array.isArray(obj.rows)
+    ? obj.rows
+    : Array.isArray(obj.values) && obj.values.every((v) => Array.isArray(v))
+      ? obj.values
+      : [];
+  const cell = (v: unknown): string | number =>
+    typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' ? v.trim().slice(0, 14) : '';
+  const rows = rawRows
+    .filter((r): r is unknown[] => Array.isArray(r))
+    .slice(0, 8)
+    .map((r) => r.slice(0, 8).map(cell));
+  if (rows.length === 0 || rows.every((r) => r.length === 0)) return null;
+  const nRows = rows.length;
+  const nCols = Math.max(...rows.map((r) => r.length));
+  const indices = (v: unknown, max: number) =>
+    Array.isArray(v)
+      ? v.filter((i): i is number => typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < max)
+      : [];
+  const highlightRows = indices(obj.highlightRows, nRows);
+  const highlightCols = indices(obj.highlightCols, nCols);
+  const highlightCells = Array.isArray(obj.highlightCells)
+    ? obj.highlightCells
+        .filter((p): p is [number, number] => Array.isArray(p) && p.length >= 2)
+        .map((p) => [Math.round(asNum(p[0], -1)), Math.round(asNum(p[1], -1))] as [number, number])
+        .filter(([r, c]) => r >= 0 && r < nRows && c >= 0 && c < nCols)
+    : [];
+  const name =
+    typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim().slice(0, 8) : undefined;
+  const after =
+    typeof obj.after === 'string' && obj.after.trim() ? obj.after.trim().slice(0, 3) : undefined;
+  return {
+    op: 'matrix',
+    id,
+    label,
+    x: clamp(asNum(obj.x, 120), 16, width - 90),
+    y: clamp(asNum(obj.y, 180), 24, height - 60),
+    rows,
+    ...(name ? { name } : {}),
+    ...(after ? { after } : {}),
+    ...(obj.cellW !== undefined ? { cellW: clamp(asNum(obj.cellW, 46), 26, 120) } : {}),
+    ...(obj.cellH !== undefined ? { cellH: clamp(asNum(obj.cellH, 38), 24, 100) } : {}),
+    ...(highlightRows.length ? { highlightRows } : {}),
+    ...(highlightCols.length ? { highlightCols } : {}),
+    ...(highlightCells.length ? { highlightCells } : {}),
+    color: coerceDrawColor(obj.color, 'sky'),
+    ...(drawMs ? { drawMs } : {}),
+  };
+}
+
 /**
  * Normalizes a single BoardDrawCommand into valid, bounded 960x540 coordinates with a unique ID.
  */
@@ -339,7 +413,14 @@ export function normalizeDrawCommand(
       };
     }
 
+    case 'matrix':
+      return normalizeMatrix(obj, id, label, drawMs, width, height);
+
     case 'array': {
+      // A matrix squeezed into a flat row of cells (with 0,1,2,3 index numbers
+      // under it) reads as a list, not a matrix: draw a real matrix instead.
+      const asRows = arrayAsMatrixRows(obj);
+      if (asRows) return normalizeMatrix({ ...obj, rows: asRows }, id, label, drawMs, width, height);
       const rawValues = Array.isArray(obj.values) ? obj.values : [];
       const values = rawValues.filter(
         (v): v is string | number => typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)),

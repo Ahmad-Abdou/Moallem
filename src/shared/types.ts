@@ -326,6 +326,28 @@ export type BoardDrawCommand =
       drawMs?: number;
     }
   | {
+      /** A real matrix: a rows × cols grid in square brackets, e.g. A = [1 2; 3 4]. */
+      op: 'matrix';
+      id: string;
+      label?: string;
+      /** Top-left corner of the whole element (name included). */
+      x: number;
+      y: number;
+      rows: (string | number)[][];
+      /** Drawn before the brackets as "A =". */
+      name?: string;
+      /** Operator drawn after the right bracket, in line with it: "×", "=", "+". */
+      after?: string;
+      cellW?: number;
+      cellH?: number;
+      /** 0-based rows / columns / cells to highlight (e.g. row 0 of A × column 0 of B). */
+      highlightRows?: number[];
+      highlightCols?: number[];
+      highlightCells?: [number, number][];
+      color?: DrawColor;
+      drawMs?: number;
+    }
+  | {
       op: 'vector';
       id: string;
       label?: string;
@@ -1130,6 +1152,14 @@ export interface VisualVerifyRequest {
   scene: WhiteboardVisualScene | ChalkVisualScene;
   languageHint?: string;
   currentParams?: Record<string, number>;
+  /** The finished board as the student sees it (PNG, base64), for a visual review. */
+  image?: string;
+  /** Layout problems measured on the rendered board (overlaps, cut off at an edge). */
+  layoutIssues?: string[];
+  /** Where each element really is once drawn, one line per element (id, x..x, y..y). */
+  boxes?: string[];
+  /** 1 = first review, 2 = re-check after a repair. */
+  round?: number;
 }
 
 export interface VisualVerifyResponse {

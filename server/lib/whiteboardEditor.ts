@@ -102,6 +102,9 @@ function applyScaleFactor(cmd: BoardDrawCommand, rawFactor: number): BoardDrawCo
     next.y = clamp(cmd.y, 24, WHITEBOARD_HEIGHT - 24);
   } else if (cmd.op === 'arc') {
     next.r = clamp(cmd.r * factor, 8, 240);
+  } else if (cmd.op === 'matrix') {
+    next.cellW = clamp((cmd.cellW ?? 46) * factor, 26, 120);
+    next.cellH = clamp((cmd.cellH ?? 38) * factor, 24, 100);
   } else if (cmd.op === 'array') {
     next.cellW = clamp((cmd.cellW ?? 64) * factor, 24, 140);
     next.cellH = clamp((cmd.cellH ?? 52) * factor, 24, 120);

@@ -223,10 +223,21 @@ export async function patchChalkScene(
  * Whiteboard audit: returns the list of real errors (empty when correct). The
  * caller turns them into an edit instruction for the whiteboard editor.
  */
+const VISUAL_REVIEW_RULES = [
+  'LOOK AT THE PICTURE like a teacher who has to teach from it. It shows the finished board exactly as the student sees it. Report every problem that would confuse a student:',
+  '- WRONG REPRESENTATION: the drawing must use the form the subject uses. A matrix is a bracketed grid of rows and columns (a `matrix` command), never a single row of boxes with index numbers 0,1,2,3 under it (that is a list); a vector is an arrow or a bracketed column; a graph has labelled axes; a circuit is a closed loop.',
+  '- MEANINGLESS MARKS: boxes with nothing in them or only an operator ("×" alone in a frame), arrows or dashed lines that connect nothing meaningful, frames around empty space, labels that repeat or contradict another label. An operator between matrices belongs in the left matrix\'s `after` ("×", "=") — keep the operator, drop only the frame.',
+  '- LAYOUT: text on text, box on box, elements on top of each other, anything cut off at the board edge, items that belong in one row/column not lined up (A × B = C on one row), text too small or crowded to read.',
+  '- WRONG CONTENT: numbers, results and highlights that do not match the concept (check the arithmetic).',
+  'Matrices whose tops are within 40 px of each other form an equation row that the renderer spaces automatically by their real widths (in x order). Their x values only set the order, so moving them closer cannot make a row narrower: to make room, move/shrink the OTHER element (e.g. the graph), move the whole row to another y, or use smaller cellW.',
+  'Every reported problem must say which element (its id from the commands), what is wrong, and the concrete fix: the new x/y, the op to use instead (e.g. "replace array mat-a with a matrix rows [[1,2],[3,4]] at x 90, y 170"), or that it should be removed.',
+].join('\n');
+
 export async function auditWhiteboardScene(
   scene: WhiteboardVisualScene,
   topic: string | undefined,
   signal: AbortSignal,
+  review?: { image?: string; layoutIssues?: string[]; boxes?: string[] },
 ): Promise<string[]> {
   const client = createGenAIClient();
   const compact = {
@@ -234,30 +245,51 @@ export async function auditWhiteboardScene(
     layers: scene.layers.map((l) => ({ id: l.id, label: l.label, speakCue: l.speakCue, commands: l.commands })),
     runCommands: scene.runCommands,
   };
+  const measured = review?.layoutIssues?.length
+    ? `Layout problems MEASURED on the rendered board (exact boxes from the renderer — these are real, include each one with a fix):\n- ${review.layoutIssues.join('\n- ')}`
+    : '';
+  const text = [
+    topic ? `Concept being taught: ${topic}` : '',
+    `Whiteboard (960x540 canvas; draw commands per layer):\n${JSON.stringify(compact)}`,
+    measured,
+    review?.boxes?.length
+      ? `Rendered size of every element (its real extent on the board, which can be much wider than its x,y anchor suggests — use these when you give new positions so nothing collides):\n${review.boxes.join('\n')}`
+      : '',
+    review?.image ? 'The attached image is this board rendered with every part drawn.' : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   const interaction = await client.interactions.create(
     {
       model: VISUAL_MODEL,
-      input: [
-        topic ? `Concept being taught: ${topic}` : '',
-        `Whiteboard (960x540 canvas; draw commands per layer):\n${JSON.stringify(compact)}`,
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
+      input: review?.image
+        ? [
+            {
+              type: 'user_input',
+              content: [
+                { type: 'text', text },
+                { type: 'image', data: review.image, mime_type: 'image/png' },
+              ],
+            },
+          ]
+        : text,
       system_instruction: [
-        'You are the Visual Fact-Checker for a tutoring whiteboard. A student will learn from this drawing, so it must be CORRECT for the concept, not just plausible.',
+        'You are the Visual Reviewer for a tutoring whiteboard. A student will learn from this drawing, so it must be CORRECT for the concept, make sense at a glance, and be clean — not just plausible.',
         '',
         CORRECTNESS_RULES,
         '- Arrays/value rows must show the values the concept implies (e.g. a 0/1 coverage row must match which cells the drawn shape covers).',
         '',
-        'Return ONE JSON object only: {"issues":["each real error, precise enough to fix: which element, what is wrong, what it should be"]}. Return {"issues":[]} when the drawing is correct. Report only real errors, not style preferences.',
+        review?.image ? VISUAL_REVIEW_RULES : '',
+        '',
+        'Return ONE JSON object only: {"issues":["each real problem, precise enough to fix: which element (id), what is wrong, the concrete fix"]}. Return {"issues":[]} when the board is correct, makes sense and is clean. Do not report taste (colours, wording) when the board already works.',
       ].join('\n'),
-      generation_config: { thinking_level: 'medium' },
+      generation_config: { thinking_level: review?.image ? 'high' : 'medium' },
       response_format: { type: 'text', mime_type: 'application/json' },
     },
     { signal },
   );
   const parsed = parseJsonSafe<{ issues?: unknown }>(extractInteractionText(interaction));
   return Array.isArray(parsed?.issues)
-    ? parsed.issues.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 8)
+    ? parsed.issues.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 12)
     : [];
 }

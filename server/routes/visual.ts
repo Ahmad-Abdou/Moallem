@@ -101,6 +101,7 @@ function buildWhiteboardSystemInstruction(): string {
     'All coordinates live in a 960x540 logical canvas (x in 0..960, y in 0..540). Leave generous margins (x: 50..910, y: 45..495) so labels never clip.',
     'CORRECTNESS FIRST: compute every derived detail exactly (which grid cells a shape covers — a cell counts when its CENTRE is inside the shape; points that must satisfy an equation; vector sums; counts and values in arrays must match the drawing). Captions must describe exactly what is drawn.',
     'TEXT LAYOUT: every label, equation box and callout must sit fully inside the margins and at least 30 px away from every other text (including axis titles: keep 60 px clear left of and below each axes box). An `array` is n*(cellW+6) px wide: pick cellW so the whole row fits (e.g. 12 cells -> cellW 40). Plan the layout as regions (e.g. left object, right chart, one formula row at the top) instead of stacking text at the bottom edge. Keep arrays and labels at least 30 px clear of every `shape` node (a row that flows into a node must END before the node). Route `path` connectors through empty space, not across text.',
+    'LINEAR ALGEBRA: every matrix and column vector is a `matrix` command (2×2 is rows:[[a,b],[c,d]]), NEVER an `array` and never one box per number. Write a product as one aligned row, left to right: A (after "×"), B (after "="), C — all with the same `y`, about 40 px apart. Real widths: a named 2×2 matrix is ~160 px, ~200 px with its `after` operator (each extra column +46 px), so A at x≈90, B at x≈330, C at x≈570 fits. With a graph on the board, keep the matrix row in its own region (e.g. the left third, axes on the right), never on top of the axes. Show "row i of A times column j of B gives cell (i,j) of C" with `annotate` (style "box") on "<A id>:row<i>", "<B id>:col<j>" and "<C id>:cell<i>,<j>", plus ONE `equation` under the row with the sum (C₁₁ = 1·5 + 2·7 = 19). Do not add stray operator boxes, arrows between matrices, or labels that repeat the matrix name.',
     'FORMULA TEXT: `equation`, `callout` and `shape` text is drawn literally — write plain Unicode math (W = Σ αᵢ·Wᵢ + ε, x², ≫, →, √x), NEVER LaTeX (no backslashes, no _{...} or ^{...}).',
     '',
     'STREAM FORMAT (output lines in this exact order — fine-grained NDJSON for instant drawing):',
@@ -123,7 +124,8 @@ function buildWhiteboardSystemInstruction(): string {
     '  * `tangent` (`axesId,curveExpr,atX,span,slopeLabel,showStepArrow:"left"|"right"`)',
     '  * `path` (`points:[[x,y],...],smooth?,closed?,width?,dashed?,arrowEnd?`)',
     '  * `shape` (`kind` in `battery|bulb|switch|resistor|capacitor|lens|gear|wave|tank|piston|circle|ellipse|rect|pill`, `x,y,w?,h?,r?,text?,subtext?,gateParam?,intensityParam?,angle?`)',
-    '  * `array` (`x,y,cellW?,cellH?,values,highlightIndices?,eliminatedIndices?,pointers:[{index,name,color?}]`)',
+    '  * `array` (`x,y,cellW?,cellH?,values,highlightIndices?,eliminatedIndices?,pointers:[{index,name,color?}]`) — a LIST (search, sorting, memory); it shows index numbers 0,1,2… under the cells',
+    '  * `matrix` (`x,y` = top-left corner, `rows:[[1,2],[3,4]]`, `name?:"A"` drawn as "A =", `after?:"×"|"="|"+"` drawn after the right bracket, `highlightRows?:[0]`, `highlightCols?:[0]`, `highlightCells?:[[0,0]]` (0-based), `cellW?` (default 46), `cellH?` (default 38)) — a real matrix or column vector in square brackets. Its rows, columns and cells can be annotated: `annotate` targetId "<id>:row0", "<id>:col1", "<id>:cell0,1".',
     '  * `vector` (`x1,y1,x2,y2,text?`)',
     '  * `equation` (`x,y,text,highlightText?,caption?`)',
     '  * `callout` (`x,y,text,targetX?,targetY?`)',
@@ -151,6 +153,20 @@ function buildWhiteboardSystemInstruction(): string {
     '{"type":"panel","title":"Binary Search Step-by-Step","subtitle":"Watch low, mid, and high pointers halve the search space","width":960,"height":540}',
     '{"type":"layer","id":"layer-1","label":"Sorted Array & Bounds","speakCue":"We lay out a sorted list of numbers and place low and high pointers at the ends.","drawDurationMs":1000,"commands":[{"op":"array","id":"arr","x":110,"y":230,"cellW":82,"cellH":64,"values":[4,9,15,23,34,42,56,71,88],"highlightIndices":[4],"pointers":[{"index":0,"name":"low","color":"sky"},{"index":4,"name":"mid","color":"amber"},{"index":8,"name":"high","color":"emerald"}],"color":"sky"},{"op":"callout","id":"target-note","x":480,"y":115,"text":"Searching for target = 56","color":"amber"}]}',
     '{"type":"run","speakCue":"Each step checks the middle item and discards half the array until it lands on 56.","commands":[{"op":"motion","id":"bs-sweep","kind":"sweep_pointers","targetId":"arr","speed":0.9,"pointerFrames":[{"low":0,"mid":4,"high":8,"eliminated":[]},{"low":5,"mid":6,"high":8,"eliminated":[0,1,2,3,4]}],"color":"amber"}]}',
+    '',
+    '(d) Matrix Multiplication (matrix + annotate rows/columns/cells + one equation):',
+    '{"type":"panel","title":"Multiplying 2×2 Matrices","subtitle":"Row of A times column of B gives one cell of C","width":960,"height":540}',
+    '{"type":"step","id":"layer-1","label":"A and B","speakCue":"Here are the two matrices we multiply.","syncKeywords":["matrix","A","B","multiply"]}',
+    '{"type":"cmd","layerId":"layer-1","cmd":{"op":"matrix","id":"mat-a","x":90,"y":170,"name":"A","rows":[[1,2],[3,4]],"after":"×","color":"sky"}}',
+    '{"type":"cmd","layerId":"layer-1","cmd":{"op":"matrix","id":"mat-b","x":330,"y":170,"name":"B","rows":[[5,6],[7,8]],"after":"=","color":"amber"}}',
+    '{"type":"step","id":"layer-2","label":"Row 1 × Column 1","speakCue":"Row 1 of A meets column 1 of B: 1·5 + 2·7 = 19.","syncKeywords":["row","column","first","19"]}',
+    '{"type":"cmd","layerId":"layer-2","cmd":{"op":"annotate","id":"a-row0","targetId":"mat-a:row0","style":"box","color":"amber"}}',
+    '{"type":"cmd","layerId":"layer-2","cmd":{"op":"annotate","id":"b-col0","targetId":"mat-b:col0","style":"box","color":"amber"}}',
+    '{"type":"cmd","layerId":"layer-2","cmd":{"op":"equation","id":"c11-eq","x":480,"y":330,"text":"C₁₁ = 1·5 + 2·7 = 19","highlightText":"19","color":"white"}}',
+    '{"type":"step","id":"layer-3","label":"The result C","speakCue":"Doing the same for every row and column fills C.","syncKeywords":["result","C","all","cells"]}',
+    '{"type":"cmd","layerId":"layer-3","cmd":{"op":"matrix","id":"mat-c","x":570,"y":170,"name":"C","rows":[[19,22],[43,50]],"highlightCells":[[0,0]],"color":"emerald"}}',
+    '{"type":"cmd","layerId":"layer-3","cmd":{"op":"equation","id":"rest-eq","x":480,"y":410,"text":"C₁₂ = 1·6 + 2·8 = 22   C₂₁ = 3·5 + 4·7 = 43   C₂₂ = 3·6 + 4·8 = 50","color":"slate"}}',
+    'Matrix values cannot change after they are drawn: draw a result matrix once, in the step that explains it, with its final values.',
   ].join('\n');
 }
 
@@ -750,6 +766,7 @@ function buildVisualEditSystemInstruction(): string {
     '- Geometry / Rotation / Vectors: changing angle, scale, or shape vertices MUST cascade across ALL sibling `transform_viz` commands sharing `axesId`, plus dependent `arc`, `vector`, `equation`, `callout`, and `subtitle`.',
     '- Calculus / Plots: changing a `curve` `expr` MUST cascade to dependent `tangent` (`curveExpr`, `slopeLabel`) and `roll_on_curve` `motion`.',
     '- Algorithms / Arrays: changing `array.values` MUST update `pointers`, `highlightIndices`, and `sweep_pointers` `pointerFrames`.',
+    '- Matrices: a matrix is a `matrix` command (`x,y` top-left, `rows`, `name?`, `after?` operator, `highlightRows?`/`highlightCols?`/`highlightCells?` 0-based); NEVER an `array`. If the board shows a matrix as an `array` row, replace it with a `matrix` (replace_cmd, same id). Changing a matrix entry means updating every result and equation that depends on it. Annotate parts with targetId "<id>:row0", "<id>:col0", "<id>:cell0,0".',
     '',
     'ANIMATION & MOTION RULES:',
     '- Use `rotateDeg` on `update_cmd` to rotate `transform_viz`, `shape`, `vector`, `path`, or `arc` cleanly.',
@@ -995,7 +1012,14 @@ visualRouter.post('/visual/verify', async (req, res) => {
       return;
     }
 
-    const issues = await auditWhiteboardScene(scene, scene.topic, guard.signal);
+    const layoutIssues = Array.isArray(body.layoutIssues)
+      ? body.layoutIssues.filter((x): x is string => typeof x === 'string').slice(0, 12)
+      : [];
+    const image = typeof body.image === 'string' && body.image.length > 100 ? body.image : undefined;
+    const boxes = Array.isArray(body.boxes)
+      ? body.boxes.filter((x): x is string => typeof x === 'string').slice(0, 60)
+      : [];
+    const issues = await auditWhiteboardScene(scene, scene.topic, guard.signal, { image, layoutIssues, boxes });
     if (guard.isClosed()) return;
     if (issues.length === 0) {
       res.json({ issues, changedIds: [], summary: '', latencyMs: Date.now() - startedAt } satisfies VisualVerifyResponse);
@@ -1003,7 +1027,15 @@ visualRouter.post('/visual/verify', async (req, res) => {
     }
     const fixed = await runWhiteboardEdit(
       scene,
-      `Fix these factual errors so the drawing is correct for the concept. Change only what is needed; keep every command in its layer and keep all ids:\n- ${issues.join('\n- ')}`,
+      'Fix these problems so the board is correct for the concept, makes sense at a glance, and is clean. ' +
+        'You may move elements (update x/y), resize them, replace an element with a better op under the SAME id (replace_cmd, e.g. an `array` that is really a matrix becomes a `matrix`), or remove meaningless marks. ' +
+        'Keep every command in its layer, keep ids, and keep everything that is already right as it is. ' +
+        'After your changes nothing may overlap or run off the 960×540 board. ' +
+        'Matrices on one line (tops within 40 px) are spaced automatically by their real width, so changing their x cannot make the row narrower: make room by moving or shrinking the other element.\n- ' +
+        issues.join('\n- ') +
+        (boxes.length
+          ? `\n\nRendered size of every element now (keep at least 30 px between elements; a matrix with a name and an operator is as wide as listed here, not just its x anchor):\n${boxes.join('\n')}`
+          : ''),
       { currentParams: body.currentParams, languageHint: body.languageHint },
       guard.signal,
       startedAt,

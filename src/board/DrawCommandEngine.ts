@@ -18,6 +18,7 @@ import type {
   WhiteboardVisualScene,
 } from '../shared/types';
 import { compileMathExpression } from './DiagramPrimitives';
+import { matrixGeometry, matrixNameText, type MatrixCmd } from './matrixGeometry';
 
 export interface DrawHitBox {
   id: string;
@@ -1406,6 +1407,163 @@ function renderArray(
   return p < 1 ? tip : null;
 }
 
+/**
+ * A matrix as it is written on paper: values in a grid between square
+ * brackets, an optional "A =" in front, and highlighted rows / columns / cells
+ * (row i of A times column j of B gives cell (i, j) of C).
+ */
+function renderMatrix(
+  ctx: CanvasRenderingContext2D,
+  cmd: MatrixCmd,
+  p: number,
+  hitBoxes: DrawHitBox[],
+): [number, number] | null {
+  const g = matrixGeometry(cmd);
+  const col = getColor(cmd.color ?? 'sky');
+  const total = g.nRows * g.nCols;
+  const visible = Math.max(1, Math.ceil(total * clamp(p, 0, 1)));
+  const gridW = g.nCols * g.cellW;
+  const right = g.bracketRight;
+
+  ctx.save();
+  // Name: "A ="
+  const nameText = matrixNameText(cmd);
+  if (nameText) {
+    ctx.font = '600 18px Georgia, "Times New Roman", serif';
+    ctx.fillStyle = col.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(nameText, cmd.x, g.gridY + g.h / 2);
+  }
+
+  // Highlights under the values.
+  const hiRows = new Set(cmd.highlightRows ?? []);
+  const hiCols = new Set(cmd.highlightCols ?? []);
+  for (const r of hiRows) {
+    if (r < 0 || r >= g.nRows) continue;
+    drawRoundRect(ctx, g.gridX + 2, g.gridY + r * g.cellH + 3, gridW - 4, g.cellH - 6, 7);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.20)';
+    ctx.fill();
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+  for (const c of hiCols) {
+    if (c < 0 || c >= g.nCols) continue;
+    drawRoundRect(ctx, g.gridX + c * g.cellW + 3, g.gridY + 2, g.cellW - 6, g.h - 4, 7);
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+    ctx.fill();
+    ctx.strokeStyle = '#10B981';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+  for (const [r, c] of cmd.highlightCells ?? []) {
+    if (r < 0 || r >= g.nRows || c < 0 || c >= g.nCols) continue;
+    drawRoundRect(ctx, g.gridX + c * g.cellW + 4, g.gridY + r * g.cellH + 4, g.cellW - 8, g.cellH - 8, 6);
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.18)';
+    ctx.fill();
+    ctx.strokeStyle = '#FB7185';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Square brackets.
+  const top = g.gridY - 3;
+  const bottom = g.gridY + g.h + 3;
+  ctx.strokeStyle = col.stroke;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(g.bracketX + 8, top);
+  ctx.lineTo(g.bracketX, top);
+  ctx.lineTo(g.bracketX, bottom);
+  ctx.lineTo(g.bracketX + 8, bottom);
+  ctx.moveTo(right - 8, top);
+  ctx.lineTo(right, top);
+  ctx.lineTo(right, bottom);
+  ctx.lineTo(right - 8, bottom);
+  ctx.stroke();
+
+  // Values, row by row as it draws.
+  ctx.font = '700 16px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let tip: [number, number] | null = null;
+  let k = 0;
+  for (let r = 0; r < g.nRows; r++) {
+    for (let c = 0; c < g.nCols; c++) {
+      if (k++ >= visible) break;
+      const v = cmd.rows[r]?.[c];
+      if (v === undefined || v === null) continue;
+      const cx = g.gridX + c * g.cellW + g.cellW / 2;
+      const cy = g.gridY + r * g.cellH + g.cellH / 2;
+      const isHi = hiRows.has(r) || hiCols.has(c);
+      ctx.fillStyle = isHi ? '#FEF3C7' : '#F8FAFC';
+      ctx.fillText(String(v), cx, cy);
+      tip = [cx + g.cellW / 2, cy];
+    }
+  }
+
+  // Operator after the brackets ("×", "="), centred in its gap.
+  if (cmd.after && p >= 1) {
+    ctx.font = '600 24px Georgia, "Times New Roman", serif';
+    ctx.fillStyle = '#E2E8F0';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cmd.after, right + g.afterW / 2, g.gridY + g.h / 2);
+  }
+  ctx.restore();
+
+  if (p >= 0.45) {
+    const name = cmd.name ?? cmd.label ?? 'Matrix';
+    hitBoxes.push({
+      id: cmd.id,
+      label: cmd.label || (cmd.name ? `Matrix ${cmd.name}` : 'Matrix'),
+      x: cmd.x - 4,
+      y: g.gridY - 6,
+      w: g.w - g.afterW + 8,
+      h: g.h + 12,
+      kind: 'matrix',
+    });
+    // Rows, columns and cells, so `annotate` can box "row 1 of A" /
+    // "column 1 of B" / "cell (1,1) of C" (ids "<id>:row0", "<id>:col0", "<id>:cell0,0").
+    for (let r = 0; r < g.nRows; r++) {
+      hitBoxes.push({
+        id: `${cmd.id}:row${r}`,
+        label: `${name} row ${r + 1}`,
+        x: g.gridX,
+        y: g.gridY + r * g.cellH,
+        w: gridW,
+        h: g.cellH,
+        kind: 'matrix-part',
+      });
+    }
+    for (let c = 0; c < g.nCols; c++) {
+      hitBoxes.push({
+        id: `${cmd.id}:col${c}`,
+        label: `${name} column ${c + 1}`,
+        x: g.gridX + c * g.cellW,
+        y: g.gridY,
+        w: g.cellW,
+        h: g.h,
+        kind: 'matrix-part',
+      });
+      for (let r = 0; r < g.nRows; r++) {
+        hitBoxes.push({
+          id: `${cmd.id}:cell${r},${c}`,
+          label: `${name} row ${r + 1} column ${c + 1}`,
+          x: g.gridX + c * g.cellW,
+          y: g.gridY + r * g.cellH,
+          w: g.cellW,
+          h: g.cellH,
+          kind: 'matrix-part',
+        });
+      }
+    }
+  }
+  return p < 1 ? tip : null;
+}
+
 function renderVector(
   ctx: CanvasRenderingContext2D,
   cmd: Extract<BoardDrawCommand, { op: 'vector' }>,
@@ -1520,7 +1678,8 @@ function renderCallout(
   const col = getColor(cmd.color ?? 'amber');
   let tip: [number, number] | null = null;
 
-  if (cmd.targetX !== undefined && cmd.targetY !== undefined) {
+  // An edit can leave `null` here ("no pointer"): only real numbers draw a line.
+  if (Number.isFinite(cmd.targetX) && Number.isFinite(cmd.targetY) && cmd.targetX !== undefined && cmd.targetY !== undefined) {
     tip = drawPartialPolyline(
       ctx,
       [
@@ -2810,6 +2969,8 @@ export function renderWhiteboardFrame(
           pointerSweepMap.get(cmd.id),
           hitBoxes,
         );
+      } else if (cmd.op === 'matrix') {
+        tip = renderMatrix(ctx, cmd, cmdProg, hitBoxes);
       } else if (cmd.op === 'vector') {
         const mo = motionOverrides.get(cmd.id);
         let effVec = cmd;
