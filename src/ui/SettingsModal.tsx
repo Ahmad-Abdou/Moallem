@@ -385,13 +385,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="modal-footer">
           <button
             type="button"
-            className="studio-btn studio-btn-danger"
+            className="studio-btn studio-btn-ghost"
+            title="Start a new session for a fresh topic (this one stays saved under Sessions)"
             onClick={() => {
               onClearSession();
               onClose();
             }}
           >
-            Clear Session History
+            Start New Session
           </button>
           <button type="button" className="studio-btn studio-btn-primary" onClick={onClose}>
             Done

@@ -197,6 +197,30 @@ class StudentSketchStore {
     return () => this.askListeners.delete(listener);
   }
 
+  /** Every board's drawing and tutor edits, for saving a session. */
+  exportAll(): Record<string, { shapes: StudentShape[]; tutor: TutorEdits }> {
+    const out: Record<string, { shapes: StudentShape[]; tutor: TutorEdits }> = {};
+    const ids = new Set([...this.shapes.keys(), ...this.tutor.keys()]);
+    for (const id of ids) {
+      const shapes = this.get(id);
+      const tutor = this.getTutorEdits(id, false);
+      if (shapes.length === 0 && Object.keys(tutor).length === 0) continue;
+      out[id] = { shapes, tutor };
+    }
+    return out;
+  }
+
+  /** Replaces everything with a saved session's drawings (no undo history). */
+  importAll(saved: Record<string, { shapes: StudentShape[]; tutor: TutorEdits }>) {
+    this.clearAll();
+    for (const [id, s] of Object.entries(saved)) {
+      if (Array.isArray(s.shapes) && s.shapes.length > 0) this.shapes.set(id, s.shapes);
+      if (s.tutor && Object.keys(s.tutor).length > 0) this.tutor.set(id, s.tutor);
+    }
+    this.version++;
+    for (const l of this.listeners) l();
+  }
+
   clearAll() {
     this.shapes.clear();
     this.tutor.clear();

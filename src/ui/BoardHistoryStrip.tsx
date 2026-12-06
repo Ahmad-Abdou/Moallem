@@ -75,10 +75,10 @@ export const BoardHistoryStrip: React.FC<BoardHistoryStripProps> = ({
             type="button"
             className="history-clear-btn"
             onClick={onClearSession}
-            title="Clear all drawings and conversation to start a fresh topic"
+            title="Start a new session for a fresh topic (this one stays saved under Sessions)"
           >
-            <Icon name="layers_clear" className="ms-sm" />
-            <span>Clear</span>
+            <Icon name="add" className="ms-sm" />
+            <span>New session</span>
           </button>
         )}
       </div>

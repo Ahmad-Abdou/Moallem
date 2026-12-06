@@ -10,6 +10,7 @@ import { LiveDock } from './LiveDock';
 import { LiveVoiceDrawer } from './LiveVoiceDrawer';
 import { ModelActivityBar } from './ModelActivityBar';
 import { SettingsModal } from './SettingsModal';
+import { SessionsMenu } from './SessionsMenu';
 
 export function App() {
   const [orchestrator, setOrchestrator] = useState<SyncOrchestrator>(
@@ -30,6 +31,11 @@ export function App() {
   }, [orchestrator]);
 
   const snap = useSyncOrchestrator(orchestrator);
+
+  // Saved sessions start with the orchestrator that is actually mounted.
+  useEffect(() => {
+    orchestrator.startSessions();
+  }, [orchestrator]);
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthChecked, setHealthChecked] = useState(false);
@@ -123,6 +129,17 @@ export function App() {
         onOpenSettings={() => setSettingsOpen(true)}
         uiTheme={snap.uiTheme}
         onToggleTheme={() => orchestrator.setUiTheme(snap.uiTheme === 'dark' ? 'light' : 'dark')}
+        sessionsMenu={
+          <SessionsMenu
+            currentId={snap.sessionId}
+            currentTitle={snap.sessionTitle}
+            sessions={snap.savedSessions}
+            onNewSession={() => void orchestrator.startNewSession()}
+            onOpenSession={(id) => void orchestrator.openSession(id)}
+            onDeleteSession={(id) => void orchestrator.deleteSession(id)}
+            onRefresh={() => orchestrator.refreshSessions()}
+          />
+        }
       />
 
       <main className="studio-workspace">

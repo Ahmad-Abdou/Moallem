@@ -18,6 +18,8 @@ interface ModelActivityBarProps {
   onOpenSettings: () => void;
   uiTheme: 'dark' | 'light';
   onToggleTheme: () => void;
+  /** The Sessions menu, shown first among the header buttons. */
+  sessionsMenu?: React.ReactNode;
 }
 
 function formatModelShort(modelId: string): string {
@@ -61,6 +63,7 @@ export const ModelActivityBar: React.FC<ModelActivityBarProps> = ({
   onOpenSettings,
   uiTheme,
   onToggleTheme,
+  sessionsMenu,
 }) => {
   const [traceOpen, setTraceOpen] = useState(false);
 
@@ -164,6 +167,7 @@ export const ModelActivityBar: React.FC<ModelActivityBarProps> = ({
       )}
 
       <div className="header-actions">
+        {sessionsMenu}
         <button
           type="button"
           className="top-btn is-square"

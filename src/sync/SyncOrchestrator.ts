@@ -65,6 +65,8 @@ import {
   type ExampleExtractResponse,
   type SpokenTextRequest,
   type SpokenTextResponse,
+  type SavedSession,
+  type SavedSessionSummary,
   exampleCardMarkdown,
 } from '../shared/types';
 import { TranscriptWatcher } from './transcriptWatcher';
@@ -238,6 +240,12 @@ export interface OrchestratorSnapshot {
   boardAttention: BoardAttention | null;
   /** A board being made right now (shown on it while the tutor waits). */
   boardPrep: BoardPrep | null;
+  /** The session being worked on (saved on the server as it changes). */
+  sessionId: string;
+  /** Its topic: the first board's title, else the first question. */
+  sessionTitle: string;
+  /** Saved sessions, newest first. */
+  savedSessions: SavedSessionSummary[];
 }
 
 const STORAGE_KEYS = {
@@ -252,7 +260,25 @@ const STORAGE_KEYS = {
   language: 'tutor_conversation_language',
   /** Last language a session was locked to (Auto mode's starting hint). */
   lastLanguage: 'tutor_last_language',
+  /** The session open last, reopened on the next visit. */
+  currentSession: 'tutor_current_session',
 } as const;
+
+/** Snapshot fields that belong to a saved session: a change to one schedules a save. */
+const SESSION_FIELDS = ['messages', 'scenes', 'activeSceneId', 'stepBySceneId', 'paramsBySceneId'] as const;
+const NEW_SESSION_TITLE = 'New session';
+/** Save this long after the last change, but never later than the max wait. */
+const SESSION_SAVE_DEBOUNCE_MS = 1200;
+const SESSION_SAVE_MAX_WAIT_MS = 8000;
+
+/** Shortens to about `max` characters at a word boundary. */
+function shortTitle(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.5 ? cut.slice(0, space) : cut).replace(/[\s,.;:!?-]+$/, '')}…`;
+}
 
 const VALID_VOICES = new Set<string>(LIVE_VOICES.map((v) => v.id));
 const VALID_CHAT_MODELS = new Set<string>(CHAT_MODELS);
@@ -698,6 +724,9 @@ export class SyncOrchestrator {
       preferredVisualMode,
       uiTheme,
       sendVisualSnapshots,
+      sessionId: makeId('session'),
+      sessionTitle: NEW_SESSION_TITLE,
+      savedSessions: [],
     };
 
     this.voiceSyncConductor = new VoiceSyncConductor({
@@ -1158,6 +1187,9 @@ export class SyncOrchestrator {
 
   private patch(partial: Partial<OrchestratorSnapshot>) {
     this.snapshot = { ...this.snapshot, ...partial };
+    if (this.sessionsStarted && !this.sessionRestoring && SESSION_FIELDS.some((k) => k in partial)) {
+      this.scheduleSessionSave();
+    }
     for (const listener of this.listeners) {
       listener();
     }
@@ -4917,7 +4949,272 @@ export class SyncOrchestrator {
     this.patch({ sendVisualSnapshots: b });
   }
 
+  // ── Saved sessions ──────────────────────────────────────────────────────────
+  // Each session (chat, boards, the student's drawings) is saved on the server
+  // as it changes, named after its topic. The student can start a new session
+  // for another topic and reopen any saved one.
+
+  private sessionsStarted = false;
+  private destroyed = false;
+  /** True while a saved session is put back (its own patch must not save). */
+  private sessionRestoring = false;
+  private sessionCreatedAt = Date.now();
+  /** The current session has a file on the server (so emptying it removes the file). */
+  private sessionOnServer = false;
+  /** What was last written for the current session (unchanged → no write). */
+  private lastSavedContent = '';
+  private sessionSaveTimer?: ReturnType<typeof setTimeout>;
+  private sessionSaveDueBy = 0;
+  /** Server writes run one after another, in the order they were asked for. */
+  private sessionWrites: Promise<void> = Promise.resolve();
+  private readonly onPageHide = () => {
+    if (document.visibilityState === 'hidden') void this.flushSessionSave();
+  };
+
+  /** Loads the saved sessions and reopens the last one. Call once, after mounting. */
+  startSessions(): void {
+    if (this.sessionsStarted || this.destroyed) return;
+    this.sessionsStarted = true;
+    this.sketchUnsubs.push(studentSketchStore.subscribe(() => this.scheduleSessionSave()));
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onPageHide);
+    }
+    void this.loadSessionList().then((list) => {
+      const lastId = readStorage(STORAGE_KEYS.currentSession);
+      if (this.destroyed || !lastId || !list.some((s) => s.id === lastId)) return;
+      // Pick up where the student left off, unless they already started something.
+      if (this.snapshot.messages.length > 0 || this.snapshot.scenes.length > 0) return;
+      void this.openSession(lastId);
+    });
+  }
+
+  /** Re-reads the saved sessions (e.g. when the Sessions menu opens). */
+  refreshSessions(): void {
+    void this.loadSessionList();
+  }
+
+  private async loadSessionList(): Promise<SavedSessionSummary[]> {
+    try {
+      const res = await fetch('/api/sessions');
+      if (!res.ok) return this.snapshot.savedSessions;
+      const data = (await res.json()) as { sessions?: SavedSessionSummary[] };
+      const list = Array.isArray(data.sessions) ? data.sessions : [];
+      if (!this.destroyed) this.patch({ savedSessions: list });
+      return list;
+    } catch {
+      return this.snapshot.savedSessions;
+    }
+  }
+
+  /** The topic: the first tutor board's title, else the first question. */
+  private computeSessionTitle(): string {
+    const board = this.snapshot.scenes.find((s) => !isScratchBoardId(s.id) && s.title.trim());
+    if (board) return shortTitle(plainMath(board.title), 80);
+    const question = this.snapshot.messages.find((m) => m.role === 'user' && m.text.trim());
+    if (question) return shortTitle(plainMath(question.text.replace(/^✓\s*/, '')), 60);
+    if (this.snapshot.scenes.length > 0) return 'My drawing';
+    return NEW_SESSION_TITLE;
+  }
+
+  /** The current session as it would be saved, or null when there is nothing in it. */
+  private buildSessionContent(): Omit<SavedSession, 'updatedAt'> | null {
+    const { messages, scenes } = this.snapshot;
+    if (messages.length === 0 && scenes.length === 0) return null;
+    const sceneIds = new Set(scenes.map((s) => s.id));
+    const sketches: SavedSession['sketches'] = {};
+    for (const [id, sk] of Object.entries(studentSketchStore.exportAll())) {
+      if (sceneIds.has(id)) sketches[id] = sk;
+    }
+    return {
+      version: 1,
+      id: this.snapshot.sessionId,
+      title: this.computeSessionTitle(),
+      createdAt: this.sessionCreatedAt,
+      boards: scenes.length,
+      messages: messages.length,
+      chat: messages.map(({ streaming: _streaming, ...m }) => m),
+      scenes,
+      activeSceneId: this.snapshot.activeSceneId,
+      stepBySceneId: this.snapshot.stepBySceneId,
+      paramsBySceneId: this.snapshot.paramsBySceneId,
+      sketches,
+    };
+  }
+
+  private scheduleSessionSave() {
+    if (!this.sessionsStarted || this.destroyed || this.sessionRestoring) return;
+    const now = Date.now();
+    if (this.sessionSaveTimer === undefined) this.sessionSaveDueBy = now + SESSION_SAVE_MAX_WAIT_MS;
+    else clearTimeout(this.sessionSaveTimer);
+    const wait = Math.max(0, Math.min(SESSION_SAVE_DEBOUNCE_MS, this.sessionSaveDueBy - now));
+    this.sessionSaveTimer = setTimeout(() => void this.flushSessionSave(), wait);
+  }
+
+  /**
+   * Saves the current session now (or removes its file once it is empty). What
+   * to write is decided right away, so switching sessions straight after is safe.
+   */
+  private flushSessionSave(): Promise<void> {
+    if (this.sessionSaveTimer !== undefined) {
+      clearTimeout(this.sessionSaveTimer);
+      this.sessionSaveTimer = undefined;
+    }
+    if (!this.sessionsStarted) return this.sessionWrites;
+    const id = this.snapshot.sessionId;
+    const content = this.buildSessionContent();
+
+    if (!content) {
+      if (!this.sessionOnServer) return this.sessionWrites;
+      this.sessionOnServer = false;
+      this.lastSavedContent = '';
+      this.patch({
+        sessionTitle: NEW_SESSION_TITLE,
+        savedSessions: this.snapshot.savedSessions.filter((s) => s.id !== id),
+      });
+      return this.queueSessionWrite(() => this.deleteSessionFile(id));
+    }
+
+    if (content.title !== this.snapshot.sessionTitle) this.patch({ sessionTitle: content.title });
+    const json = JSON.stringify(content);
+    if (json === this.lastSavedContent) return this.sessionWrites;
+    this.lastSavedContent = json;
+    this.sessionOnServer = true;
+    const saved: SavedSession = { ...content, updatedAt: Date.now() };
+    return this.queueSessionWrite(async () => {
+      const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(saved),
+      });
+      if (!res.ok) {
+        // Try again on the next change.
+        if (this.snapshot.sessionId === id) this.lastSavedContent = '';
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as { session?: SavedSessionSummary };
+      if (data.session && !this.destroyed) {
+        const others = this.snapshot.savedSessions.filter((s) => s.id !== id);
+        this.patch({ savedSessions: [data.session, ...others] });
+      }
+    });
+  }
+
+  private queueSessionWrite(task: () => Promise<void>): Promise<void> {
+    this.sessionWrites = this.sessionWrites
+      .then(task)
+      .catch((err: unknown) => {
+        this.pushLog('board', 'Could not save the session', err instanceof Error ? err.message : String(err));
+      });
+    return this.sessionWrites;
+  }
+
+  private async deleteSessionFile(id: string): Promise<void> {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  }
+
+  /** Makes `id` the current session (its file, if any, already holds what is on screen). */
+  private beginSession(id: string, title: string, createdAt: number, onServer: boolean) {
+    if (this.sessionSaveTimer !== undefined) {
+      clearTimeout(this.sessionSaveTimer);
+      this.sessionSaveTimer = undefined;
+    }
+    this.sessionCreatedAt = createdAt;
+    this.sessionOnServer = onServer;
+    this.patch({ sessionId: id, sessionTitle: title });
+    this.lastSavedContent = onServer ? JSON.stringify(this.buildSessionContent()) : '';
+    writeStorage(STORAGE_KEYS.currentSession, id);
+  }
+
+  /** Saves the current session and starts an empty one for a new topic. */
+  async startNewSession(): Promise<void> {
+    await this.flushSessionSave();
+    if (this.destroyed) return;
+    this.resetWorkspace();
+    this.beginSession(makeId('session'), NEW_SESSION_TITLE, Date.now(), false);
+    this.pushLog('board', 'New session');
+  }
+
+  /** Saves the current session and reopens a saved one. */
+  async openSession(id: string): Promise<void> {
+    if (id === this.snapshot.sessionId && this.sessionOnServer) return;
+    await this.flushSessionSave();
+    let saved: SavedSession;
+    try {
+      const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      saved = (await res.json()) as SavedSession;
+    } catch (err) {
+      this.pushLog('board', 'Could not open the session', err instanceof Error ? err.message : String(err));
+      return;
+    }
+    if (this.destroyed) return;
+    this.resetWorkspace();
+    this.restoreSession(saved);
+  }
+
+  /** Deletes a saved session. Deleting the open one leaves an empty new session. */
+  async deleteSession(id: string): Promise<void> {
+    if (id === this.snapshot.sessionId) {
+      if (this.sessionSaveTimer !== undefined) {
+        clearTimeout(this.sessionSaveTimer);
+        this.sessionSaveTimer = undefined;
+      }
+      this.sessionOnServer = false;
+      this.resetWorkspace();
+      this.beginSession(makeId('session'), NEW_SESSION_TITLE, Date.now(), false);
+    }
+    this.patch({ savedSessions: this.snapshot.savedSessions.filter((s) => s.id !== id) });
+    await this.queueSessionWrite(() => this.deleteSessionFile(id));
+    this.pushLog('board', 'Deleted session');
+  }
+
+  private restoreSession(saved: SavedSession) {
+    const scenes = Array.isArray(saved.scenes) ? saved.scenes : [];
+    const savedSteps = saved.stepBySceneId ?? {};
+    const stepBySceneId: Record<string, string> = {};
+    for (const scene of scenes) {
+      // A board held for a walkthrough that never finished shows all of it.
+      const step = savedSteps[scene.id];
+      stepBySceneId[scene.id] =
+        step && scene.steps.some((st) => st.id === step) ? step : scene.steps[scene.steps.length - 1]?.id ?? '';
+    }
+    const paramsBySceneId = saved.paramsBySceneId ?? {};
+    const active = scenes.find((s) => s.id === saved.activeSceneId) ?? scenes[scenes.length - 1] ?? null;
+    const activeParams: Record<string, number> = {};
+    if (active) {
+      for (const p of active.params ?? []) activeParams[p.key] = p.value;
+      Object.assign(activeParams, paramsBySceneId[active.id] ?? {});
+    }
+
+    this.sessionRestoring = true;
+    try {
+      studentSketchStore.importAll(saved.sketches ?? {});
+      this.patch({
+        messages: (Array.isArray(saved.chat) ? saved.chat : []).map((m) => ({ ...m, streaming: false })),
+        scenes,
+        activeScene: active,
+        activeSceneId: active?.id ?? null,
+        currentStepId: active ? stepBySceneId[active.id] ?? '' : '',
+        params: activeParams,
+        stepBySceneId,
+        paramsBySceneId,
+        scrollToSceneId: active ? { id: active.id, nonce: ++this.scrollNonce } : null,
+      });
+    } finally {
+      this.sessionRestoring = false;
+    }
+    this.beginSession(saved.id, saved.title, saved.createdAt, true);
+    this.pushLog('board', 'Opened session', saved.title);
+  }
+
+  /** Starts a fresh session for a new topic; the current one stays saved. */
   clearSession(): void {
+    void this.startNewSession();
+  }
+
+  /** Empties the workspace: chat, boards, drawings and the live voice. */
+  private resetWorkspace(): void {
     this.walkthrough.cancel('board cleared');
     studentSketchStore.clearAll();
     this.heldSceneIds.clear();
@@ -4981,6 +5278,11 @@ export class SyncOrchestrator {
   }
 
   destroy(): void {
+    void this.flushSessionSave();
+    this.destroyed = true;
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onPageHide);
+    }
     this.walkthrough.destroy();
     this.sketchUnsubs.forEach((u) => u());
     this.sketchUnsubs = [];

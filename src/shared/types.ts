@@ -943,6 +943,36 @@ export interface ChatMessage {
   modelText?: string;
 }
 
+/** A saved study session as listed in the Sessions menu. */
+export interface SavedSessionSummary {
+  id: string;
+  /** The topic: the first board's title, else the first question. */
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  /** Number of boards. */
+  boards: number;
+  /** Number of chat messages. */
+  messages: number;
+}
+
+/** The student's drawing on one board, plus their moves/recolours of the tutor's parts. */
+export interface SavedSketch {
+  shapes: StudentShape[];
+  tutor: Record<string, { dx: number; dy: number; color?: string; rotate?: number }>;
+}
+
+/** Everything needed to reopen a session: chat, boards and where each board was. */
+export interface SavedSession extends SavedSessionSummary {
+  version: 1;
+  chat: ChatMessage[];
+  scenes: VisualBoardScene[];
+  activeSceneId: string | null;
+  stepBySceneId: Record<string, string>;
+  paramsBySceneId: Record<string, Record<string, number>>;
+  sketches: Record<string, SavedSketch>;
+}
+
 /**
  * A worked example the tutor gave, written properly for reading (math in
  * LaTeX, code in fences, numbered steps) and drawn on the board.

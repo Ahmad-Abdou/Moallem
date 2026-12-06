@@ -3,5 +3,6 @@ dist
 .env
 *.log
 logs/
+data/
 *.tsbuildinfo
 .claude/settings.local.json
